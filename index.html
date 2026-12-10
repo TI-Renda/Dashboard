@@ -217,14 +217,28 @@ button { font-family: inherit; }
 }
 .tools button:hover { background: rgba(255,255,255,.08); color: #fff; }
 
-/* ---------- Impressão / PDF: uma página do tamanho do painel ---------- */
+/* ---------- Diálogo do PDF ---------- */
+.dlg-bg { background: rgba(23,41,49,.72); }
+.dlg { width: 480px; max-width: 92vw; max-height: 92vh; overflow: auto; }
+.dlg h2 { margin-bottom: 4px; }
+.dlg .grp { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
+.dlg .gt { font-size: 12px; font-weight: 700; color: var(--label); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+.dlg label { display: grid; grid-template-columns: 22px 1fr; column-gap: 6px; padding: 6px 0; cursor: pointer; font-size: 14.5px; }
+.dlg label input { grid-row: span 2; margin-top: 3px; accent-color: var(--red); width: 16px; height: 16px; }
+.dlg label span { grid-column: 2; font-size: 12.5px; color: var(--label); }
+.dlg .row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+
+/* ---------- Impressão / PDF: paisagem, uma folha 1920x1080 por página ---------- */
+#printArea { position: absolute; left: -30000px; top: 0; width: 1920px; }
+.print-page { position: relative; width: 1920px; height: 1080px; background: var(--bg); overflow: hidden; }
 @page { size: 1920px 1080px; margin: 0; }
 @media print {
-  html, body { background: #F4F6F8 !important; width: 1920px; height: 1080px; overflow: hidden; }
-  #viewport { width: 1920px !important; height: 1080px !important; }
-  #canvas { transform: none !important; margin: 0 !important; }
-  .tools, .userbox .row, .toast, .chips, .slicer select { -webkit-print-color-adjust: exact; }
-  .tools, .userbox .row, .toast, #girar { display: none !important; }
+  html, body { background: #F4F6F8 !important; margin: 0; }
+  body.imprimindo #viewport, body.imprimindo #girar, body.imprimindo .toast, body.imprimindo #login { display: none !important; }
+  body.imprimindo #printArea { position: static; left: 0; }
+  .print-page { break-after: page; page-break-after: always; }
+  .print-page:last-child { break-after: auto; page-break-after: auto; }
+  .print-page .tools, .print-page .userbox .row { display: none !important; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 }
 
@@ -1035,7 +1049,7 @@ function panel(x, y, w, h, title) {
 }
 function chart(elm, option, onClick) {
   const c = echarts.init(elm, null, { renderer: "svg" });
-  c.setOption(Object.assign({ animationDuration: 350, textStyle: { fontFamily: FONT } }, option));
+  c.setOption(Object.assign({ animation: !App.printing, animationDuration: 350, textStyle: { fontFamily: FONT } }, option));
   if (onClick) c.on("click", onClick);
   App.charts.push(c);
   return c;
@@ -1493,20 +1507,80 @@ function frame(title, showSlicers = true) {
 
 /* ---------- Exportar PDF (impressão do navegador -> "Salvar como PDF") ---------- */
 function exportarPDF() {
+  document.getElementById("dlgPdf")?.remove();
+  const w = document.createElement("div");
+  w.className = "login-bg dlg-bg"; w.id = "dlgPdf";
+  const pg = (PAGES.find((p) => p.id === App.page) || {}).nome || "";
+  const temFiltro = Filters.mes || Object.keys(Filters.cross).length;
+  w.innerHTML = `<div class="login dlg">
+    <h2>Exportar PDF</h2>
+    <p>O PDF sai em paisagem, uma folha por página do dashboard.</p>
+    <div class="grp"><div class="gt">Filtros</div>
+      <label><input type="radio" name="modo" value="tela" checked> <b>Como está na tela</b><span>Mantém ano, mês e os filtros clicados nos gráficos${temFiltro ? "" : " (hoje sem filtros extras)"}.</span></label>
+      <label><input type="radio" name="modo" value="padrao"> <b>Padrão</b><span>Ano mais recente, todos os meses, sem filtros clicados.</span></label></div>
+    <div class="grp"><div class="gt">Páginas</div>
+      <label><input type="radio" name="pags" value="todas" checked> <b>Todas as páginas</b><span>${PAGES.filter((p) => Perms.canSee(Auth.user, p.id)).map((p) => esc(p.nome)).join(", ")}.</span></label>
+      <label><input type="radio" name="pags" value="atual"> <b>Só a página atual</b><span>${esc(pg)}.</span></label></div>
+    <div class="row"><button class="btn" id="pdfCancel">Cancelar</button><button class="btn red" id="pdfOk">Gerar PDF</button></div>
+    <p class="hint" style="margin-top:12px">Na janela de impressão, escolha o destino "Salvar como PDF".</p></div>`;
+  document.body.appendChild(w);
+  w.querySelector("#pdfCancel").onclick = () => w.remove();
+  w.onclick = (e) => { if (e.target === w) w.remove(); };
+  w.querySelector("#pdfOk").onclick = () => {
+    const modo = w.querySelector('input[name="modo"]:checked').value;
+    const pags = w.querySelector('input[name="pags"]:checked').value;
+    w.remove();
+    gerarPDF(modo, pags);
+  };
+}
+
+/* Monta as páginas numa área só de impressão e chama a impressão do navegador */
+function gerarPDF(modo, pags) {
+  const salvo = { ano: Filters.ano, mes: Filters.mes, cross: { ...Filters.cross }, crossLabel: { ...(Filters.crossLabel || {}) }, page: App.page, canvas: App.canvas, charts: App.charts };
+  if (modo === "padrao") {
+    const anos = [...new Set(App.data.F.map((r) => r.ano))].sort();
+    Filters.ano = anos.length ? anos[anos.length - 1] : null;
+    Filters.mes = null; Filters.cross = {};
+  }
+  invalidateCtx();
+  const lista = pags === "atual" && PAGES.some((p) => p.id === App.page) ? [App.page] : PAGES.filter((p) => Perms.canSee(Auth.user, p.id)).map((p) => p.id);
+  const area = document.createElement("div");
+  area.id = "printArea";
+  document.body.appendChild(area);
+  App.printing = true;
+  App.charts = [];
+  const titulos = { visao: "Visão Executiva Comercial" };
+  for (const id of lista) {
+    const folha = document.createElement("div");
+    folha.className = "print-page";
+    area.appendChild(folha);
+    App.canvas = folha; App.page = id;
+    frame(titulos[id] || PAGES.find((p) => p.id === id).nome);
+    PageRender[id]();
+  }
+  const chartsPdf = App.charts;
+  App.printing = false;
+  App.canvas = salvo.canvas; App.charts = salvo.charts; App.page = salvo.page;
+
   const titulo = document.title;
-  const pg = (PAGES.find((p) => p.id === App.page) || { nome: "Dashboard" }).nome;
   const hoje = new Date().toLocaleDateString("pt-BR").replace(/\//g, "-");
-  document.title = `Dashboard Comercial - ${pg} - ${hoje}`; // nome sugerido para o arquivo
+  const nome = lista.length > 1 ? "Todas as paginas" : PAGES.find((p) => p.id === lista[0]).nome;
+  document.title = `Dashboard Comercial - ${nome} - ${hoje}`; // nome sugerido para o arquivo
   document.body.classList.add("imprimindo");
-  App.charts.forEach((c) => c.resize());
-  setTimeout(() => {
-    window.print();
+  let limpo = false;
+  const limpar = () => {
+    if (limpo) return; limpo = true;
+    chartsPdf.forEach((c) => c.dispose());
+    area.remove();
     document.title = titulo;
     document.body.classList.remove("imprimindo");
-    fit();
-  }, 300);
+    Filters.ano = salvo.ano; Filters.mes = salvo.mes; Filters.cross = salvo.cross; Filters.crossLabel = salvo.crossLabel;
+    invalidateCtx();
+    render();
+  };
+  window.addEventListener("afterprint", limpar, { once: true });
+  setTimeout(() => { window.print(); setTimeout(limpar, 60000); }, 400); // limpeza pelo "afterprint"; 60 s é só segurança
 }
-window.addEventListener("afterprint", () => { document.body.classList.remove("imprimindo"); fit(); });
 
 /* ---------- Tela cheia (celular / tablet / computador) ---------- */
 const ehIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
