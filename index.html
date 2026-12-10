@@ -92,7 +92,7 @@ button { font-family: inherit; }
 }
 
 /* chips de filtros cruzados */
-.chips { left: 1350px; top: 148px; width: 555px; display: flex; gap: 6px; justify-content: flex-end; flex-wrap: nowrap; overflow: hidden; }
+.chips { left: 900px; top: 119px; width: 556px; display: flex; gap: 6px; justify-content: flex-end; flex-wrap: nowrap; overflow: hidden; }
 .chip {
   background: var(--sidebar); color: #fff; border-radius: 14px; padding: 4px 10px 4px 12px; font-size: 12px;
   display: flex; align-items: center; gap: 6px; max-width: 260px; white-space: nowrap; overflow: hidden; cursor: pointer;
@@ -250,6 +250,9 @@ button { font-family: inherit; }
     font-size: 14px; text-align: center; padding: 10px 12px;
   }
 }
+.panel .ptitle .voltar-mes { margin-right: 10px; font: 600 12px var(--font, Inter), sans-serif; color: #E51A2B; background: #FDECEE; border: 1px solid #F5C2C7; border-radius: 6px; padding: 2px 8px; cursor: pointer; vertical-align: 2px; }
+.panel .ptitle .voltar-mes:hover { background: #E51A2B; color: #fff; }
+@media print { .voltar-mes { display: none !important; } }
 
 </style>
 </head>
@@ -867,33 +870,47 @@ const Filters = {
   cross: {},     // { centro: "LINHA 18 LITROS", cliente: "100037", uf: "PE", produto: "410017", mesX: 3 }
 };
 
-const CROSS_LABEL = { centro: "Centro de Lucro", cliente: "Cliente", uf: "UF", produto: "Produto", mesX: "Mês" };
+const CROSS_LABEL = { centro: "Centro de Lucro", cliente: "Cliente", uf: "UF", produto: "Produto", mesX: "Mês", dia: "Dia" };
 
-/* Quais filtros cruzados cada tabela aceita (B2026/L2026 não têm UF nem nome do cliente) */
-function rowPass(r, kind, own) {
-  if (Filters.ano && r.ano !== Filters.ano) return false;
-  if (Filters.mes && r.mes !== Filters.mes) return false;
+/* Quais filtros cruzados cada tabela aceita (B2026/L2026 não têm UF, nome do cliente nem dia).
+   "own" = dimensões que o próprio visual usa, separadas por vírgula ("centro,dia"): ele não é
+   filtrado por elas (apenas destaca a seleção), como no Power BI. */
+function rowPass(r, kind, ex) {
   const c = Filters.cross;
-  if (c.mesX && own !== "mesX" && r.mes !== c.mesX) return false;
-  if (c.centro && own !== "centro" && r.centro !== c.centro) return false;
-  if (c.cliente && own !== "cliente" && r.idParc !== c.cliente) return false;
-  if (c.produto && own !== "produto" && r.material !== c.produto) return false;
-  if (c.uf && own !== "uf" && kind === "nota" && r.uf !== c.uf) return false;
+  if (c.mesX && !ex.mesX && r.mes !== c.mesX) return false;
+  // o dia só existe dentro do mês selecionado; um visual mensal (own mesX) também ignora o dia
+  if (c.dia && !ex.dia && !ex.mesX && kind === "nota" && r.dia !== c.dia) return false;
+  if (c.centro && !ex.centro && r.centro !== c.centro) return false;
+  if (c.cliente && !ex.cliente && r.idParc !== c.cliente) return false;
+  if (c.produto && !ex.produto && r.material !== c.produto) return false;
+  if (c.uf && !ex.uf && kind === "nota" && r.uf !== c.uf) return false;
   return true;
 }
 
-/* Contexto filtrado (cache por "own") */
-let _ctxCache = {};
+/* Contexto filtrado. Otimização: as segmentações (ano/mês) são aplicadas uma única vez
+   (base), e cada combinação de "own" fica em cache até o próximo filtro mudar. */
+let _ctxCache = {}, _base = null;
 function invalidateCtx() { _ctxCache = {}; }
+function invalidateBase() { _base = null; _ctxCache = {}; }
+function baseCtx() {
+  if (_base && _base.ano === Filters.ano && _base.mes === Filters.mes && _base.data === App.data) return _base.c;
+  const DS = App.data, a = Filters.ano, m = Filters.mes;
+  const f = (rows) => (a || m ? rows.filter((r) => (!a || r.ano === a) && (!m || r.mes === m)) : rows);
+  _base = { ano: a, mes: m, data: DS, c: { F: f(DS.F), D: f(DS.D), B: f(DS.B), L: f(DS.L) } };
+  return _base.c;
+}
 function ctx(own = "") {
   if (_ctxCache[own]) return _ctxCache[own];
-  const DS = App.data;
-  const c = {
-    F: DS.F.filter((r) => rowPass(r, "nota", own)),
-    D: DS.D.filter((r) => rowPass(r, "nota", own)),
-    B: DS.B.filter((r) => rowPass(r, "plano", own)),
-    L: DS.L.filter((r) => rowPass(r, "plano", own)),
-  };
+  const b = baseCtx();
+  const ex = {};
+  own.split(",").forEach((k) => k && (ex[k] = true));
+  const ativo = Object.keys(Filters.cross).some((k) => !ex[k]);
+  const c = ativo ? {
+    F: b.F.filter((r) => rowPass(r, "nota", ex)),
+    D: b.D.filter((r) => rowPass(r, "nota", ex)),
+    B: b.B.filter((r) => rowPass(r, "plano", ex)),
+    L: b.L.filter((r) => rowPass(r, "plano", ex)),
+  } : b;
   return (_ctxCache[own] = c);
 }
 
@@ -959,6 +976,25 @@ function groupCtx(c, key) {
 function byMonth(c) {
   const g = groupCtx(c, "mes");
   return MESES_ABREV.map((nome, i) => ({ mes: i + 1, nome, m: M(g.get(i + 1) || { F: [], D: [], B: [], L: [] }) }));
+}
+
+/* Mês selecionado (filtro geral ou clique num gráfico mensal): gráficos de evolução passam a mostrar os dias */
+function periodoDias() {
+  const mes = Filters.mes || Filters.cross.mesX;
+  if (!mes) return null;
+  const anoRef = Filters.ano || Math.max(...App.data.F.map((r) => r.ano).concat([new Date().getFullYear()]));
+  return { mes, nDias: new Date(anoRef, mes, 0).getDate(), podeVoltar: !Filters.mes,
+    sufixo: ` | ${MESES_NOME[mes - 1]}${Filters.ano ? " " + Filters.ano : ""}` };
+}
+/* Medidas por dia do mês (mesmo formato de byMonth: {dia, nome, m}) */
+function byDay(c, nDias) {
+  const g = groupCtx(c, "dia");
+  return Array.from({ length: nDias }, (_, i) => ({ dia: i + 1, nome: String(i + 1), m: M(g.get(i + 1) || { F: [], D: [], B: [], L: [] }) }));
+}
+/* Série de evolução: por mês, ou por dia quando há mês selecionado */
+function evolucao(own) {
+  const p = periodoDias();
+  return p ? byDay(ctx("dia"), p.nDias) : byMonth(ctx(own || "mesX"));
 }
 
 /* Concentração Top 5 (ALLSELECTED clientes) */
@@ -1064,7 +1100,7 @@ function barH(x, y, w, h, title, items, dim, color = PALETTE[0], { top = 10, lab
   const sel = Filters.cross[dim];
   const data = items.filter((i) => i.value).sort((a, b) => b.value - a.value).slice(0, top).reverse();
   const el = panel(x, y, w, h, title);
-  chart(el, {
+  const c = chart(el, {
     grid: { left: 8, right: 70, top: 6, bottom: 6, containLabel: true },
     tooltip: tooltipBRL,
     xAxis: { type: "value", show: false },
@@ -1073,15 +1109,26 @@ function barH(x, y, w, h, title, items, dim, color = PALETTE[0], { top = 10, lab
       axisLabel: Object.assign({}, AXIS_LABEL, { width: labelW, overflow: "truncate" }),
     },
     series: [{
-      type: "bar", barMaxWidth: 26, cursor: "pointer",
+      type: "bar", barMaxWidth: 26, barMinHeight: 3, cursor: "pointer",
       data: data.map((d) => ({ value: d.value, key: d.key, itemStyle: { color: fade(sel, d.key, color), borderRadius: [0, 4, 4, 0] } })),
       label: { show: true, position: "right", formatter: (p) => fmt.compact(p.value), color: "#20313B", fontSize: 11.5, fontFamily: FONT },
     }],
   }, (p) => toggleCross(dim, p.data.key, p.name));
+  // clique no nome da categoria (à esquerda do eixo) também filtra: barras muito pequenas continuam clicáveis
+  c.getZr().on("click", (e) => {
+    if (!data.length) return;
+    const x0 = c.convertToPixel({ seriesIndex: 0 }, [0, 0])[0];
+    if (e.offsetX >= x0) return;
+    const i = Math.round(c.convertFromPixel({ seriesIndex: 0 }, [x0, e.offsetY])[1]);
+    if (data[i]) toggleCross(dim, data[i].key, data[i].label);
+  });
+  c.getZr().on("mousemove", (e) => { if (data.length && e.offsetX < c.convertToPixel({ seriesIndex: 0 }, [0, 0])[0]) c.getZr().setCursorStyle("pointer"); });
 }
 
 /* ---------- Linhas por mês ---------- */
-function lineMonths(x, y, w, h, title, series, { area = false, legend = true, el: elIn } = {}) {
+function lineMonths(x, y, w, h, title, series, { area = false, legend = true, el: elIn, tituloDia } = {}) {
+  const p = periodoDias();
+  if (p) return lineDaysMulti(x, y, w, h, tituloDia || title, series, p, { area, legend, el: elIn });
   const sel = Filters.cross.mesX;
   const el = elIn || panel(x, y, w, h, title);
   chart(el, {
@@ -1090,7 +1137,7 @@ function lineMonths(x, y, w, h, title, series, { area = false, legend = true, el
     grid: { left: 10, right: 26, top: legend ? 36 : 22, bottom: 4, containLabel: true },
     tooltip: { trigger: "axis", confine: true, valueFormatter: (v) => (v == null ? "-" : fmt.brl(v)) },
     xAxis: {
-      type: "category", data: MESES_ABREV, boundaryGap: false, axisLine: { lineStyle: { color: "#C9D2D8" } }, axisTick: { show: false },
+      type: "category", data: MESES_ABREV, boundaryGap: false, axisLine: { lineStyle: { color: "#C9D2D8" } }, axisTick: { show: false }, triggerEvent: true,
       axisLabel: Object.assign({}, AXIS_LABEL, { formatter: (v, i) => (sel === i + 1 ? `{s|${v}}` : v), rich: { s: { color: "#E51A2B", fontWeight: 800 } } }),
     },
     yAxis: { type: "value", min: 0, boundaryGap: [0, "14%"], axisLabel: Object.assign({}, AXIS_LABEL, { formatter: (v, i) => fmt.axis(v) }), splitLine: SPLIT, splitNumber: 5 },
@@ -1102,7 +1149,53 @@ function lineMonths(x, y, w, h, title, series, { area = false, legend = true, el
       labelLayout: s.labels ? { hideOverlap: true } : undefined,
       markLine: sel && s === series[0] ? { silent: true, symbol: "none", data: [{ xAxis: sel - 1 }], lineStyle: { color: "#E51A2B", type: "dashed" }, label: { show: false } } : undefined,
     })),
-  }, (p) => toggleCross("mesX", p.dataIndex + 1, MESES_NOME[p.dataIndex]));
+  }, (p) => {
+    const i = p.componentType === "xAxis" ? MESES_ABREV.indexOf(p.value) : p.dataIndex;
+    if (i >= 0) toggleCross("mesX", i + 1, MESES_NOME[i]);
+  });
+}
+
+/* ---------- Linhas por dia (mesmo gráfico de evolução quando um mês está selecionado) ---------- */
+function diaTitulo(title, p) {
+  if (!/^Evolução/.test(title)) return title + p.sufixo;
+  return title.replace(/Evolução Mensal/, "Evolução Diária").replace(/^Evolução (?!Diária)/, "Evolução Diária ") + p.sufixo;
+}
+function lineDaysMulti(x, y, w, h, title, series, p, { area = false, legend = true, el: elIn, onClick } = {}) {
+  const el = elIn || panel(x, y, w, h, diaTitulo(title, p));
+  const selDia = Filters.cross.dia;
+  const dias = Array.from({ length: p.nDias }, (_, i) => String(i + 1));
+  // mês vindo de clique (filtro cruzado): botão para voltar à visão mensal
+  if (p.podeVoltar) {
+    const t = el.parentElement.querySelector(".ptitle");
+    const b = document.createElement("button");
+    b.className = "voltar-mes"; b.type = "button"; b.textContent = "‹ Meses"; b.title = "Voltar para a visão mensal";
+    b.onclick = () => removerCross("mesX");
+    if (t) t.prepend(b); else el.parentElement.appendChild(b);
+  }
+  chart(el, {
+    color: series.map((s) => s.color),
+    legend: legend ? { top: 0, right: 8, type: "scroll", icon: "circle", itemWidth: 9, textStyle: AXIS_LABEL } : undefined,
+    grid: { left: 10, right: 26, top: legend ? 36 : 26, bottom: 4, containLabel: true },
+    tooltip: { trigger: "axis", confine: true, valueFormatter: (v) => (v == null ? "-" : fmt.brl(v)) },
+    xAxis: { type: "category", data: dias, boundaryGap: false, axisTick: { show: false }, axisLine: { lineStyle: { color: "#C9D2D8" } }, triggerEvent: true,
+      axisLabel: Object.assign({}, AXIS_LABEL, { interval: 0, formatter: (v) => (selDia === +v ? `{s|${v}}` : v), rich: { s: { color: "#E51A2B", fontWeight: 800 } } }) },
+    yAxis: { type: "value", min: 0, boundaryGap: [0, "14%"], axisLabel: Object.assign({}, AXIS_LABEL, { formatter: fmt.axis }), splitLine: SPLIT },
+    series: series.map((s, si) => Object.assign({
+      name: s.name, type: "line", connectNulls: true, smooth: 0.2, symbol: "circle", symbolSize: 6, cursor: "pointer",
+      // dia selecionado: demais pontos esmaecidos e sem rótulo (evita poluição)
+      data: s.data.map((v, i) => (selDia && selDia !== i + 1 ? { value: v, itemStyle: { opacity: 0.35 }, label: { show: false } } : v)),
+      lineStyle: { width: s.width || 3, opacity: s.opacity == null ? 1 : s.opacity }, itemStyle: { opacity: s.opacity == null ? 1 : s.opacity },
+      areaStyle: area ? { opacity: 0.08 } : undefined,
+      label: s.labels ? { show: true, position: "top", distance: 6, formatter: (q) => (q.value == null ? "" : fmt.label(q.value)), fontSize: 10.5, fontWeight: 600, color: "#20313B", backgroundColor: "rgba(255,255,255,.85)", padding: [1, 3], borderRadius: 3 } : undefined,
+      labelLayout: s.labels ? { hideOverlap: true } : undefined,
+      markLine: selDia && si === 0 ? { silent: true, symbol: "none", data: [{ xAxis: selDia - 1 }], lineStyle: { color: "#E51A2B", type: "dashed" }, label: { show: false } } : undefined,
+    }, s.extra || {})),
+  }, (q) => {
+    // clique no ponto ou no número do dia filtra o dia; onClick (opcional) trata cliques em séries
+    if (q.componentType === "xAxis") return toggleCross("dia", +q.value, "dia " + q.value);
+    if (onClick) return onClick(q);
+    toggleCross("dia", q.dataIndex + 1, "dia " + (q.dataIndex + 1));
+  });
 }
 
 /* ---------- Rosca (donutChart) ---------- */
@@ -1159,25 +1252,6 @@ function matrix(x, y, w, h, title, cols, rows, total, dim) {
   return d;
 }
 
-/* ---------- Linha por dia do mês (quando um mês está filtrado) ---------- */
-function lineDays(x, y, w, h, title, valores, color, podeVoltar) {
-  const el = panel(x, y, w, h, title);
-  const dias = valores.map((_, i) => String(i + 1));
-  const c = chart(el, {
-    grid: { left: 10, right: 26, top: 26, bottom: 4, containLabel: true },
-    tooltip: { trigger: "axis", confine: true, formatter: (ps) => `Dia ${ps[0].name}<br><b>${ps[0].value == null ? "sem faturamento" : fmt.brl(ps[0].value)}</b>` },
-    xAxis: { type: "category", data: dias, boundaryGap: false, axisTick: { show: false }, axisLine: { lineStyle: { color: "#C9D2D8" } }, axisLabel: Object.assign({}, AXIS_LABEL, { interval: 0 }) },
-    yAxis: { type: "value", min: 0, boundaryGap: [0, "14%"], axisLabel: Object.assign({}, AXIS_LABEL, { formatter: fmt.axis }), splitLine: SPLIT },
-    series: [{
-      name: "Realizado", type: "line", data: valores, connectNulls: true, smooth: 0.2, symbol: "circle", symbolSize: 6,
-      lineStyle: { width: 3, color }, itemStyle: { color }, areaStyle: { color, opacity: 0.08 },
-      label: { show: true, position: "top", distance: 6, formatter: (p) => (p.value == null ? "" : fmt.label(p.value)), fontSize: 10.5, fontWeight: 600, color: "#20313B", backgroundColor: "rgba(255,255,255,.85)", padding: [1, 3], borderRadius: 3 },
-      labelLayout: { hideOverlap: true },
-    }],
-  });
-  // com o mês vindo de um clique (filtro cruzado), clicar no gráfico volta para a visão mensal
-  if (podeVoltar) c.getZr().on("dblclick", () => { delete Filters.cross.mesX; invalidateCtx(); render(); });
-}
 
 </script>
 <script>
@@ -1218,14 +1292,9 @@ const PageRender = {
     // Evolução do Faturamento Realizado: por mês; com um mês filtrado, por dia
     const mesSel = Filters.mes || Filters.cross.mesX;
     if (mesSel) {
-      const c = ctx();
-      const anoRef = Filters.ano || Math.max(...App.data.F.map((r) => r.ano).concat([new Date().getFullYear()]));
-      const nDias = new Date(anoRef, mesSel, 0).getDate();
-      const porDia = new Array(nDias).fill(null);
-      const soma = (rows, sinal) => rows.forEach((r) => { if (r.dia >= 1 && r.dia <= nDias) porDia[r.dia - 1] = (porDia[r.dia - 1] || 0) + sinal * r.fatBruto; });
-      soma(c.F, 1); soma(c.D, -1);
-      lineDays(300, 350, 975, 385, `Evolução Diária do Faturamento Realizado | ${MESES_NOME[mesSel - 1]}${Filters.ano ? " " + Filters.ano : ""}`,
-        porDia, C_RED, !Filters.mes);
+      const p = periodoDias();
+      lineDaysMulti(300, 350, 975, 385, "Evolução do Faturamento Realizado",
+        [{ name: "Realizado", color: C_RED, labels: true, data: evolucao().map((x) => (x.m.hasFat || x.m.devBrutas ? x.m.fatBruto : null)) }], p, { area: true, legend: false });
     } else {
       lineMonths(300, 350, 975, 385, "Evolução Mensal do Faturamento Realizado", [
         { name: "Realizado", color: C_RED, data: meses.map((x) => (x.m.hasFat ? x.m.fatBruto : null)), labels: true },
@@ -1327,9 +1396,9 @@ const PageRender = {
     barH(714, 328, 591, 341, "Top 10 Clientes por Faturamento", cli, "cliente", C_RED, { labelW: 190 });
     donut(1321, 328, 582, 341, "Top 10 Regiões por Faturamento", items("uf", "uf", null, (x) => x.fatLiq), "uf");
 
-    const meses = byMonth(ctx("mesX"));
+    const meses = evolucao();
     lineMonths(301, 680, 635, 368, "Evolução do Faturamento Líquido",
-      [{ name: "Faturamento Líquido", color: C_RED, data: meses.map((x) => (x.m.hasFat ? x.m.fatLiq : null)), labels: true }], { area: true, legend: false });
+      [{ name: "Faturamento Líquido", color: C_RED, data: meses.map((x) => (x.m.hasFat ? x.m.fatLiq : null)), labels: true }], { area: true, legend: false, tituloDia: "Faturamento Líquido Diário" });
     place("inline-total", 700, 692, 226, null, `Total <b>${fmt.compact(m.fatLiq)}</b>`);
     barH(946, 680, 480, 367, "Top 10 Centro de Lucro por Faturamento", items("centro", "centro", null, (x) => x.fatLiq).filter((i) => i.key), "centro", "#253641");
     barH(1438, 680, 465, 367, "Top 10 Produtos por Faturamento", items("produto", "material", "produto", (x) => x.fatLiq), "produto", "#159B8A", { labelW: 160 });
@@ -1343,7 +1412,7 @@ const PageRender = {
     kpi(1120, 150, 380, 160, C_GREEN, "Notas de Devolução", fmt.int(m.notasDev), [{ l: "Notas fiscais de venda", v: fmt.int(m.qtdNF) }]);
     kpi(1522, 150, 380, 160, C_AMBER, "Índice Devoluções Comercial %", fmt.pct(m.indiceDev), [{ l: "Devoluções brutas ÷ vendas brutas", v: "" }]);
 
-    const meses = byMonth(ctx("mesX"));
+    const meses = evolucao();
     lineMonths(299, 328, 949, 393, "Evolução das Devoluções",
       [{ name: "Devoluções Brutas", color: C_RED, data: meses.map((x) => (x.m.hasFat || x.m.devBrutas ? x.m.devBrutas : null)), labels: true }], { area: true, legend: false });
     barH(1261, 328, 632, 393, "Devoluções por Clientes", items("cliente", "idParc", "cliente", (x) => x.devBrutas), "cliente", C_RED, { top: 12, labelW: 220 });
@@ -1355,7 +1424,7 @@ const PageRender = {
   /* -------------------------------------------------------------- Histórico */
   historico() {
     const m = M(ctx());
-    const meses = byMonth(ctx("mesX"));
+    const meses = evolucao();
     const comFat = byMonth(ctx()).filter((x) => x.m.hasFat || x.m.devBrutas);
     const media = comFat.length ? comFat.reduce((a, x) => a + x.m.fatBruto, 0) / comFat.length : null;
     const melhor = comFat.slice().sort((a, b) => b.m.fatBruto - a.m.fatBruto || a.mes - b.mes)[0];
@@ -1380,23 +1449,35 @@ const PageRender = {
     place("overlay-card", 727, 730, 290, null, `<div class="ol">Impostos Ajustados</div><div class="ov">${fmt.brl(m.impostos)}</div>`);
 
     // Top 6 centros de lucro por mês (clique numa linha filtra o centro)
-    const cc = ctx("centro");
+    const pd = periodoDias();
+    const cc = ctx(pd ? "centro,dia" : "centro");
     const gc = groupCtx(cc, "centro");
     const top6 = [...gc.entries()].filter(([k]) => k).map(([k, c]) => ({ k, c, v: M(c).fatBruto })).sort((a, b) => b.v - a.v).slice(0, 6);
     const sel = Filters.cross.centro;
-    const el = panel(1042, 690, 861, 363, "Evolução Mensal do Faturamento Bruto por Top 6 Centros de Lucro");
+    const T6 = "Evolução Mensal do Faturamento Bruto por Top 6 Centros de Lucro";
+    if (pd) {
+      // por dia do mês selecionado (ctx("centro") já respeita o mês)
+      lineDaysMulti(1042, 690, 861, 363, T6, top6.map((t, i) => ({
+        name: t.k, color: PALETTE[i % PALETTE.length], width: sel && sel !== t.k ? 1.5 : 2.6, opacity: sel && sel !== t.k ? 0.3 : 1,
+        data: byDay(t.c, pd.nDias).map((x) => (x.m.hasFat ? x.m.fatBruto : null)), extra: { cursor: "pointer", symbolSize: 5 },
+      })), pd, { legend: true, onClick: (p) => toggleCross("centro", p.seriesName, p.seriesName) });
+      return;
+    }
+    const el = panel(1042, 690, 861, 363, T6);
     chart(el, {
       color: PALETTE,
       legend: { top: 0, type: "scroll", icon: "circle", itemWidth: 9, textStyle: Object.assign({}, AXIS_LABEL, { fontSize: 11 }) },
       grid: { left: 10, right: 20, top: 34, bottom: 4, containLabel: true },
       tooltip: { trigger: "axis", confine: true, valueFormatter: (v) => (v == null ? "-" : fmt.brl(v)) },
-      xAxis: { type: "category", data: MESES_ABREV, boundaryGap: false, axisTick: { show: false }, axisLabel: AXIS_LABEL, axisLine: { lineStyle: { color: "#C9D2D8" } } },
+      xAxis: { type: "category", data: MESES_ABREV, boundaryGap: false, axisTick: { show: false }, triggerEvent: true, axisLabel: AXIS_LABEL, axisLine: { lineStyle: { color: "#C9D2D8" } } },
       yAxis: { type: "value", axisLabel: Object.assign({}, AXIS_LABEL, { formatter: fmt.axis }), splitLine: SPLIT },
       series: top6.map((t) => {
         const mm = byMonth(t.c);
         return { name: t.k, type: "line", smooth: 0.25, symbolSize: 5, cursor: "pointer", lineStyle: { width: sel && sel !== t.k ? 1.5 : 2.6, opacity: sel && sel !== t.k ? 0.3 : 1 }, itemStyle: { opacity: sel && sel !== t.k ? 0.3 : 1 }, data: mm.map((x) => (x.m.hasFat ? x.m.fatBruto : null)) };
       }),
-    }, (p) => toggleCross("centro", p.seriesName, p.seriesName));
+    }, (p) => (p.componentType === "xAxis"
+      ? toggleCross("mesX", MESES_ABREV.indexOf(p.value) + 1, MESES_NOME[MESES_ABREV.indexOf(p.value)])
+      : toggleCross("centro", p.seriesName, p.seriesName)));
   },
 };
 
@@ -1406,7 +1487,7 @@ const PageRender = {
    app.js - Estrutura comum das páginas, navegação, segmentações e telas de
    administração (usuários/permissões e carga de dados).
    ========================================================================== */
-const VERSAO = "10/12/2026 16:45";
+const VERSAO = "10/12/2026 19:45";
 const App = {
   canvas: null,
   charts: [],
@@ -1419,12 +1500,30 @@ const App = {
 /* ---------- Filtros cruzados ---------- */
 function toggleCross(dim, key, label) {
   if (key == null || key === "") return;
-  if (Filters.cross[dim] === key) delete Filters.cross[dim];
-  else { Filters.cross[dim] = key; Filters.crossLabel = Object.assign(Filters.crossLabel || {}, { [dim]: label || key }); }
-  invalidateCtx();
-  render();
+  const c = Filters.cross;
+  if (dim === "mesX" && Filters.mes) {
+    // com o filtro Mês do topo ativo, os gráficos mensais não trocam o mês
+    if (key !== Filters.mes) toast("Limpe o filtro Mês no topo para selecionar outro mês no gráfico.");
+    return;
+  }
+  if (c[dim] === key) delete c[dim];
+  else { c[dim] = key; Filters.crossLabel = Object.assign(Filters.crossLabel || {}, { [dim]: label || key }); }
+  if (dim === "mesX") delete c.dia;         // o dia pertence ao mês selecionado
+  aplicarFiltros();
 }
-function clearCross() { Filters.cross = {}; invalidateCtx(); render(); }
+function removerCross(dim) {
+  delete Filters.cross[dim];
+  if (dim === "mesX") delete Filters.cross.dia;
+  aplicarFiltros();
+}
+function clearCross() { Filters.cross = {}; aplicarFiltros(); }
+/* Redesenha no próximo quadro: vários cliques rápidos geram uma só renderização */
+let _rafRender = 0;
+function aplicarFiltros() {
+  invalidateCtx();
+  if (_rafRender) return;
+  _rafRender = requestAnimationFrame(() => { _rafRender = 0; render(); });
+}
 
 /* ---------- Escala do canvas (Ajustar à página) ---------- */
 function fit() {
@@ -1483,19 +1582,26 @@ function frame(title, showSlicers = true) {
   const sl = place("slicers", 1469, 74, 435, 66,
     `<div class="slicer"><label>Ano</label><select id="selAno"><option value="">Todos</option>${anos.map((a) => `<option ${Filters.ano === a ? "selected" : ""}>${a}</option>`).join("")}</select></div>
      <div class="slicer"><label>Mês</label><select id="selMes"><option value="">Todos</option>${MESES_NOME.map((m, i) => `<option value="${i + 1}" ${Filters.mes === i + 1 ? "selected" : ""}>${m[0].toUpperCase() + m.slice(1)}</option>`).join("")}</select></div>`);
-  sl.querySelector("#selAno").onchange = (e) => { Filters.ano = e.target.value ? +e.target.value : null; invalidateCtx(); render(); };
-  sl.querySelector("#selMes").onchange = (e) => { Filters.mes = e.target.value ? +e.target.value : null; invalidateCtx(); render(); };
+  sl.querySelector("#selAno").onchange = (e) => { Filters.ano = e.target.value ? +e.target.value : null; delete Filters.cross.dia; aplicarFiltros(); };
+  sl.querySelector("#selMes").onchange = (e) => {
+    Filters.mes = e.target.value ? +e.target.value : null;
+    delete Filters.cross.mesX; delete Filters.cross.dia;   // evita mês do topo x mês clicado diferentes (resultado vazio)
+    aplicarFiltros();
+  };
 
   const keys = Object.keys(Filters.cross);
   if (keys.length) {
-    const ch = place("chips", 1350, 146, 555, null);
+    const ch = place("chips", 900, 119, 556, null);
     keys.forEach((k) => {
-      const lbl = k === "mesX" ? MESES_NOME[Filters.cross[k] - 1] : (Filters.crossLabel || {})[k] || Filters.cross[k];
+      const mesRef = Filters.mes || Filters.cross.mesX;
+      const lbl = k === "mesX" ? MESES_NOME[Filters.cross[k] - 1]
+        : k === "dia" ? String(Filters.cross.dia).padStart(2, "0") + (mesRef ? "/" + String(mesRef).padStart(2, "0") : "")
+        : (Filters.crossLabel || {})[k] || Filters.cross[k];
       const d = document.createElement("div");
       d.className = "chip";
       d.title = "Remover filtro";
       d.innerHTML = `<span><b>${CROSS_LABEL[k]}:</b> ${esc(lbl)}</span> ✕`;
-      d.onclick = () => { delete Filters.cross[k]; invalidateCtx(); render(); };
+      d.onclick = () => removerCross(k);
       ch.appendChild(d);
     });
     if (keys.length > 1) {
