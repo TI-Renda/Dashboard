@@ -62,7 +62,7 @@ button { font-family: inherit; }
 .pagenav .ico { width: 22px; text-align: center; opacity: .9; }
 
 .userbox {
-  left: 22px; top: 790px; width: 225px; height: 150px; background: #fff; border-radius: 10px;
+  left: 22px; top: 774px; width: 225px; height: 168px; background: #fff; border-radius: 10px;
   padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;
 }
 .userbox .uname { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1406,6 +1406,7 @@ const PageRender = {
    app.js - Estrutura comum das páginas, navegação, segmentações e telas de
    administração (usuários/permissões e carga de dados).
    ========================================================================== */
+const VERSAO = "10/12/2026 16:45";
 const App = {
   canvas: null,
   charts: [],
@@ -1455,9 +1456,9 @@ function frame(title, showSlicers = true) {
   tl.querySelector('[data-t="pdf"]').onclick = exportarPDF;
   tl.querySelector('[data-t="fs"]').onclick = alternarTelaCheia;
   const u = Auth.user;
-  const ub = place("userbox", 22, 790, 225, 150,
+  const ub = place("userbox", 22, 774, 225, 168,
     `<div class="uname" title="${esc(u.nome)}">${esc(u.nome)}</div><div class="umail" title="${esc(u.email)}">${esc(u.email)}</div>
-     <div class="upd" title="${esc(App.source)}">${esc(App.source)}</div>
+     <div class="upd" title="${esc(App.source)}">${esc(App.source)}</div><div class="upd">Versão ${VERSAO}</div>
      <div class="row">${u.admin ? '<button class="primary" data-a="admin">Usuários</button><button data-a="dados">Dados</button>' : ""}<button data-a="sair">Sair</button></div>`);
   ub.querySelectorAll("button").forEach((b) => (b.onclick = () => (b.dataset.a === "sair" ? logout() : go(b.dataset.a))));
   place("logo-bottom", 0, 960, 269, 120, `<img alt="" src="${LOGO_BI}">`);
@@ -1534,8 +1535,8 @@ function exportarPDF() {
   };
 }
 
-/* Monta as páginas numa área só de impressão e chama a impressão do navegador */
-function gerarPDF(modo, pags) {
+/* Monta as páginas numa área só de impressão; devolve a função que desfaz tudo */
+function montarPDF(modo, pags) {
   const salvo = { ano: Filters.ano, mes: Filters.mes, cross: { ...Filters.cross }, crossLabel: { ...(Filters.crossLabel || {}) }, page: App.page, canvas: App.canvas, charts: App.charts };
   if (modo === "padrao") {
     const anos = [...new Set(App.data.F.map((r) => r.ano))].sort();
@@ -1544,31 +1545,34 @@ function gerarPDF(modo, pags) {
   }
   invalidateCtx();
   const lista = pags === "atual" && PAGES.some((p) => p.id === App.page) ? [App.page] : PAGES.filter((p) => Perms.canSee(Auth.user, p.id)).map((p) => p.id);
+  document.getElementById("printArea")?.remove();
   const area = document.createElement("div");
   area.id = "printArea";
   document.body.appendChild(area);
   App.printing = true;
   App.charts = [];
   const titulos = { visao: "Visão Executiva Comercial" };
-  for (const id of lista) {
-    const folha = document.createElement("div");
-    folha.className = "print-page";
-    area.appendChild(folha);
-    App.canvas = folha; App.page = id;
-    frame(titulos[id] || PAGES.find((p) => p.id === id).nome);
-    PageRender[id]();
+  try {
+    for (const id of lista) {
+      const folha = document.createElement("div");
+      folha.className = "print-page";
+      area.appendChild(folha);
+      App.canvas = folha; App.page = id;
+      frame(titulos[id] || PAGES.find((p) => p.id === id).nome);
+      PageRender[id]();
+    }
+  } finally {
+    var chartsPdf = App.charts;
+    App.printing = false;
+    App.canvas = salvo.canvas; App.charts = salvo.charts; App.page = salvo.page;
   }
-  const chartsPdf = App.charts;
-  App.printing = false;
-  App.canvas = salvo.canvas; App.charts = salvo.charts; App.page = salvo.page;
-
   const titulo = document.title;
   const hoje = new Date().toLocaleDateString("pt-BR").replace(/\//g, "-");
   const nome = lista.length > 1 ? "Todas as paginas" : PAGES.find((p) => p.id === lista[0]).nome;
   document.title = `Dashboard Comercial - ${nome} - ${hoje}`; // nome sugerido para o arquivo
   document.body.classList.add("imprimindo");
   let limpo = false;
-  const limpar = () => {
+  return () => {
     if (limpo) return; limpo = true;
     chartsPdf.forEach((c) => c.dispose());
     area.remove();
@@ -1578,9 +1582,18 @@ function gerarPDF(modo, pags) {
     invalidateCtx();
     render();
   };
-  window.addEventListener("afterprint", limpar, { once: true });
-  setTimeout(() => { window.print(); setTimeout(limpar, 60000); }, 400); // limpeza pelo "afterprint"; 60 s é só segurança
 }
+let _limparPDF = null;
+function gerarPDF(modo, pags) {
+  _limparPDF = montarPDF(modo, pags);
+  setTimeout(() => window.print(), 400);
+}
+/* Ctrl+P ou "Imprimir" do navegador: também exporta todas as páginas permitidas, como estão na tela */
+window.addEventListener("beforeprint", () => {
+  if (_limparPDF || !Auth.user || !App.canvas || !App.canvas.childElementCount) return;
+  _limparPDF = montarPDF("tela", "todas");
+});
+window.addEventListener("afterprint", () => { if (_limparPDF) { const f = _limparPDF; _limparPDF = null; setTimeout(f, 100); } });
 
 /* ---------- Tela cheia (celular / tablet / computador) ---------- */
 const ehIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
