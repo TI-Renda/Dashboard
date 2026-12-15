@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Dashboard Renda">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone.png">
-<title>Dashboard Comercial - Indústrias Renda</title>
+<title>Portal de BI - Indústrias Renda</title>
 <style>
 /* ==========================================================================
    Dashboard Comercial - Indústrias Renda
@@ -269,8 +269,203 @@ button { font-family: inherit; }
 .mcards .mv.longo { font-size: 21px; white-space: normal; line-height: 1.25; }
 
 </style>
+<style>
+/* ==========================================================================
+   portal.css - Portal de workspaces (tela escura, fileiras de cards)
+   Cores e fonte da Renda: vermelho #E51A2B, azul petróleo #172931, Inter.
+   ========================================================================== */
+#portal { display: none; }
+html.modo-portal, body.modo-portal { background: #0B1418; }
+body.modo-portal { overflow-x: hidden; height: auto; min-height: 100%; }
+body.modo-portal #viewport, body.modo-portal #girar { display: none !important; }
+body.modo-portal #portal { display: block; min-height: 100vh; color: #E8EEF1; font-family: var(--font); }
+#portal a { color: inherit; text-decoration: none; }
+#portal [hidden] { display: none !important; }
+
+/* ---------- barra superior ---------- */
+.ptop { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 28px; padding: 10px 4vw;
+  background: linear-gradient(180deg, rgba(11,20,24,.97), rgba(11,20,24,.86)); backdrop-filter: blur(6px); border-bottom: 1px solid rgba(255,255,255,.06); }
+.plogo img { height: 40px; display: block; }
+.pnav { display: flex; gap: 22px; font-size: 15px; }
+.pnav a { color: #AEBCC4; padding: 6px 0; border-bottom: 2px solid transparent; transition: color .15s; }
+.pnav a:hover { color: #fff; }
+.pnav a.ativo { color: #fff; font-weight: 600; border-bottom-color: #E51A2B; }
+.puser { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.pav { width: 36px; height: 36px; border-radius: 8px; background: #E51A2B; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; flex: none; }
+.pav.sm { width: 32px; height: 32px; font-size: 12.5px; background: #2A3F49; }
+.pinfo { display: flex; flex-direction: column; line-height: 1.2; }
+.pinfo b { font-size: 13.5px; }
+.pinfo span { font-size: 11.5px; color: #8FA1AA; }
+
+/* ---------- botões ---------- */
+.pbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 20px; border-radius: 6px; border: 0;
+  font: 600 15px var(--font); cursor: pointer; color: #fff; background: #2A3F49; transition: filter .15s, background .15s; white-space: nowrap; }
+.pbtn:hover { filter: brightness(1.15); }
+.pbtn.red { background: #E51A2B; }
+.pbtn.cinza { background: rgba(120,140,150,.38); }
+.pbtn.ghost { background: transparent; border: 1px solid rgba(255,255,255,.22); color: #DCE4E8; }
+.pbtn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.pbtn.perigo { color: #FF8A94; border-color: rgba(229,26,43,.45); }
+.pbtn.red.perigo { color: #fff; }
+
+/* ---------- destaque (hero) ---------- */
+.phero { position: relative; min-height: 58vh; display: flex; align-items: flex-end; padding: 0 4vw 64px; overflow: hidden;
+  background: radial-gradient(120% 90% at 85% 10%, color-mix(in srgb, var(--c) 70%, transparent), transparent 60%),
+              linear-gradient(110deg, #0B1418 30%, color-mix(in srgb, var(--c) 45%, #0B1418) 100%); }
+.phero.menor { min-height: 40vh; padding-bottom: 40px; }
+.phero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(0deg, #0B1418, transparent); pointer-events: none; }
+.phero-arte { position: absolute; inset: 0; opacity: .9; }
+.phero-arte svg { width: 100%; height: 100%; }
+.phero-txt { position: relative; z-index: 1; max-width: 640px; }
+.phero h1 { font-size: clamp(32px, 4.6vw, 64px); line-height: 1.04; margin: 14px 0 12px; font-weight: 800; letter-spacing: -.02em; }
+.phero p { font-size: clamp(15px, 1.25vw, 19px); color: #D5DEE2; margin: 0 0 22px; line-height: 1.45; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
+.pchip { display: inline-block; font-size: 12.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #fff;
+  background: rgba(0,0,0,.35); border-left: 3px solid #E51A2B; padding: 5px 10px; border-radius: 3px; }
+.pacoes { display: flex; gap: 12px; flex-wrap: wrap; }
+.pstats { display: flex; gap: 22px; margin: -6px 0 20px; color: #C6D1D6; font-size: 14px; }
+.pstats b { color: #fff; font-size: 18px; }
+
+/* ---------- fileiras ---------- */
+.pconteudo { position: relative; z-index: 2; padding: 0 4vw 40px; margin-top: -34px; }
+.pconteudo.topo { margin-top: 0; padding-top: 34px; }
+.prow { margin-bottom: 34px; }
+.prow-h { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
+.prow-h h3 { margin: 0; font-size: 20px; font-weight: 700; }
+.prow-h a { font-size: 13.5px; color: #8FA1AA !important; }
+.prow-h a:hover { color: #fff !important; }
+.ptrilho { position: relative; }
+.pfaixa { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 2px 26px; scrollbar-width: none; }
+.pfaixa::-webkit-scrollbar { display: none; }
+.pseta { position: absolute; top: 8px; bottom: 26px; width: 44px; z-index: 5; border: 0; color: #fff; font-size: 34px; cursor: pointer;
+  background: rgba(11,20,24,.72); opacity: 0; transition: opacity .2s; }
+.pseta.esq { left: -4vw; width: calc(4vw); min-width: 36px; }
+.pseta.dir { right: -4vw; width: calc(4vw); min-width: 36px; }
+.ptrilho:hover .pseta { opacity: 1; }
+.ptrilho.ini .pseta.esq, .ptrilho.fim .pseta.dir { display: none; }
+
+/* ---------- card de dashboard ---------- */
+.pcard { flex: 0 0 clamp(240px, 22vw, 330px); scroll-snap-align: start; border-radius: 8px; background: #16252C; cursor: pointer; position: relative;
+  transition: transform .22s ease, box-shadow .22s ease; outline: none; }
+.pcard:hover, .pcard:focus-visible { transform: scale(1.05); z-index: 3; box-shadow: 0 14px 34px rgba(0,0,0,.55); }
+.pcapa { position: relative; aspect-ratio: 16 / 9; border-radius: 8px 8px 0 0; overflow: hidden; padding: 12px 14px; display: flex; flex-direction: column; justify-content: flex-end;
+  background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 35%, #0B1418)); }
+.parte { position: absolute; inset: 18% 0 0 0; width: 100%; height: 82%; }
+.pcapa h4 { position: relative; margin: 0; font-size: 19px; font-weight: 800; line-height: 1.15; text-shadow: 0 2px 10px rgba(0,0,0,.45); }
+.pws { position: absolute; top: 10px; left: 12px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; background: rgba(0,0,0,.32); padding: 3px 8px; border-radius: 3px; }
+.pselo { position: absolute; top: 10px; right: 10px; font-size: 11px; font-weight: 700; background: #fff; color: #172931; padding: 3px 8px; border-radius: 3px; }
+.pdet { padding: 12px 14px 14px; }
+.pdet p { margin: 0 0 8px; font-size: 13px; color: #B9C6CC; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 36px; }
+.pmeta { font-size: 12px; color: #7E929B; margin-bottom: 10px; }
+.pcard.embreve .pcapa { filter: saturate(.55); }
+.pcard.embreve [data-abrir] { background: #2A3F49; }
+.pcard.novo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: auto; min-height: 200px;
+  border: 2px dashed rgba(255,255,255,.18); background: transparent; color: #8FA1AA; font-weight: 600; }
+.pcard.novo span { font-size: 34px; }
+.pcard.novo:hover { color: #fff; border-color: #E51A2B; }
+.pnada { color: #8FA1AA; padding: 18px 0; font-size: 14px; }
+
+/* grade (página do workspace / lista) */
+.pgrade { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.pgrade .pcard { flex: none; }
+.pgrade.ws { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.pws-tile { display: flex; flex-direction: column; gap: 4px; padding: 18px; border-radius: 8px; background: #16252C; border-top: 4px solid var(--c);
+  transition: transform .2s, background .2s; }
+.pws-tile:hover { transform: translateY(-3px); background: #1D313A; }
+.pws-ico { font-size: 28px; line-height: 1; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--c) 28%, transparent); margin-bottom: 6px; }
+.pws-tile b { font-size: 16px; }
+.pws-tile small { color: #8FA1AA; font-size: 12.5px; }
+.ptitulo h2 { font-size: 30px; margin: 0 0 6px; }
+.ptitulo p { color: #9FB0B8; margin: 0 0 22px; }
+.pvazio { text-align: center; padding: 18vh 6vw; }
+.pvazio h2 { font-size: 32px; margin: 0 0 10px; }
+.pvazio p { color: #9FB0B8; }
+.pfoot { padding: 28px 4vw 40px; color: #5F7680; font-size: 12.5px; border-top: 1px solid rgba(255,255,255,.05); }
+
+/* ---------- gestão ---------- */
+.ptabs { display: flex; gap: 4px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 18px; }
+.ptabs a { padding: 10px 16px; color: #9FB0B8; border-bottom: 3px solid transparent; font-weight: 600; font-size: 14.5px; }
+.ptabs a.ativo { color: #fff; border-bottom-color: #E51A2B; }
+.pbarra { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.pesp { flex: 1; }
+.pbarra input, .pbarra select, .pform2 input, .pform2 select, .pform2 textarea, .pwsbloco select {
+  height: 38px; border-radius: 6px; border: 1px solid #2E444E; background: #0F1D23; color: #E8EEF1; padding: 0 12px; font: 14px var(--font); }
+.pbarra input { width: 280px; }
+.ptabela-w { overflow-x: auto; }
+.ptabela { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ptabela th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #7E929B; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.1); }
+.ptabela td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.06); vertical-align: middle; }
+.ptabela tbody tr:hover td { background: rgba(255,255,255,.025); }
+.ppessoa { display: flex; align-items: center; gap: 10px; }
+.ppessoa b { display: block; font-size: 14px; }
+.ppessoa small, .pdesc { display: block; color: #7E929B; font-size: 12.5px; }
+.ppapel { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 4px; background: #24363E; color: #C6D1D6; white-space: nowrap; }
+.ppapel.admin { background: #E51A2B; color: #fff; }
+.ppapel.diretor { background: #E9A23B; color: #172931; }
+.ptag { display: inline-block; font-size: 12px; padding: 3px 8px; border-radius: 4px; background: #1D313A; color: #C6D1D6; margin: 2px 4px 2px 0; }
+.ptag.adm { background: rgba(22,160,133,.22); color: #7FE0CC; }
+.ptag.tudo { background: rgba(229,26,43,.18); color: #FF9AA3; }
+.pmut { color: #7E929B; font-size: 13px; }
+.pacoes-l { text-align: right; white-space: nowrap; }
+.pacoes-l .pbtn { margin-left: 6px; }
+.plegenda, .pobs { color: #7E929B; font-size: 12.5px; margin-top: 14px; line-height: 1.5; }
+.pbola { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.ptabela code { background: #0F1D23; padding: 2px 6px; border-radius: 4px; font-size: 12.5px; color: #C6D1D6; }
+.pwsg { background: #122027; border-radius: 10px; padding: 14px 16px 8px; margin-bottom: 16px; border-left: 4px solid var(--c); }
+.pwsg header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.pwsg h4 { margin: 0; font-size: 17px; }
+.pwsg small { color: #7E929B; font-size: 12.5px; }
+
+/* ---------- modal ---------- */
+.pmodal-bg { position: fixed; inset: 0; z-index: 60; background: rgba(4,9,12,.72); display: grid; place-items: center; padding: 20px; font-family: var(--font); }
+.pmodal { width: min(760px, 100%); max-height: 90vh; display: flex; flex-direction: column; background: #142229; color: #E8EEF1; border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.6); border-top: 4px solid #E51A2B; }
+.pmodal header { display: flex; align-items: center; padding: 16px 20px 8px; }
+.pmodal header h3 { margin: 0; font-size: 19px; }
+.pmodal .px { margin-left: auto; background: none; border: 0; color: #9FB0B8; font-size: 18px; cursor: pointer; }
+.pmodal-corpo { padding: 8px 20px 12px; overflow: auto; }
+.pmodal footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px 16px; border-top: 1px solid rgba(255,255,255,.07); }
+.pform2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; margin-bottom: 12px; }
+.pform2 label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: #9FB0B8; font-weight: 600; }
+.pform2 .lg { grid-column: 1 / -1; }
+.pform2 textarea { height: auto; padding: 8px 12px; resize: vertical; }
+.pform2 input[type=color] { padding: 2px 4px; width: 100%; }
+.pform2 input:disabled, .pform2 select:disabled { opacity: .6; }
+.ptudo { background: rgba(229,26,43,.12); border: 1px solid rgba(229,26,43,.35); padding: 12px 14px; border-radius: 8px; font-size: 14px; }
+.pwsbloco { border: 1px solid #263A43; border-left: 4px solid var(--c); border-radius: 8px; padding: 10px 14px 12px; margin: 0 0 10px; }
+.pwsbloco legend { font-weight: 700; padding: 0 6px; font-size: 14.5px; }
+.pwsbloco select { margin-bottom: 8px; }
+.pdash { padding: 8px 0 6px; border-top: 1px solid rgba(255,255,255,.06); }
+.pdl { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.ppgs { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 6px 0 0 26px; }
+.ppg { font-size: 13px; color: #C6D1D6; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.plink { background: none; border: 0; color: #FF8A94; font: 600 12.5px var(--font); cursor: pointer; padding: 0; }
+.pmodal input[type=checkbox] { accent-color: #E51A2B; width: 16px; height: 16px; }
+
+/* tela "Acessos" dentro do dashboard */
+.tagp { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 4px; background: #172931; color: #fff; }
+
+/* ---------- celular ---------- */
+@media (max-width: 760px) {
+  .ptop { gap: 12px; padding: 8px 14px; flex-wrap: wrap; }
+  .plogo img { height: 30px; }
+  .pnav { order: 3; width: 100%; gap: 16px; overflow-x: auto; font-size: 14px; }
+  .pinfo { display: none; }
+  .phero { min-height: 52vh; padding: 0 16px 48px; }
+  .pconteudo { padding: 0 16px 30px; }
+  .pseta { display: none; }
+  .pcard { flex-basis: 72vw; }
+  .pcard:hover { transform: none; }
+  .pform2 { grid-template-columns: 1fr; }
+  .pgrade.ws { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .phero { min-height: 44vh; }
+  .pbarra input { width: 100%; }
+  .ptabela th:nth-child(3), .ptabela td:nth-child(3) { display: none; }
+}
+
+
+</style>
 </head>
 <body>
+<div id="portal"></div>
 <div id="viewport"><div id="canvas"></div></div>
 <div id="girar">Gire o aparelho na horizontal para ver melhor. Use "Tela cheia" na barra lateral.</div>
 <script>
@@ -753,38 +948,132 @@ const PAGES = [
   { id: "historico", nome: "Histórico", ico: "◷" },
 ];
 
-const STORE_KEY = "dashRenda.permissoes.v1";
-const SEED_USERS = [
-  { email: "ti@renda.com.br", nome: "TI - Administrador", admin: true, paginas: PAGES.map((p) => p.id) },
-  { email: "diretoria.comercial@renda.com.br", nome: "Diretoria Comercial", admin: false, paginas: PAGES.map((p) => p.id) },
-  { email: "gestor.vendas@renda.com.br", nome: "Gestor de Vendas", admin: false, paginas: ["visao", "clientes", "devolucoes"] },
-  { email: "adm.financeiro@renda.com.br", nome: "Administrativo / Financeiro", admin: false, paginas: ["planejamento", "historico"] },
-];
+/* --------------------------------------------------------------------------
+   PORTAL DE WORKSPACES (versão 2 do arquivo de permissões)
+   Um único JSON guarda workspaces (setores), dashboards e usuários:
+   {
+     versao: 2,
+     workspaces: [{ id, nome, descricao, cor, icone, ordem,
+                    dashboards: [{ id, nome, descricao, tipo: "interno" | "link", url, cor, paginas: [{ id, nome }] }] }],
+     usuarios:   [{ email, nome, papel: "admin" | "diretor" | "usuario",
+                    acessos: { <workspace>: { papel: "admin_ws" | "usuario", dashboards: { <dashboard>: [páginas] } } } }]
+   }
+   Papéis: admin  = Administrador geral (gerencia tudo; pode haver vários)
+           diretor = Diretor (vê todos os workspaces, dashboards e páginas)
+           admin_ws = Administrador do workspace (gerencia acesso e dashboards do seu setor)
+           usuario = vê só os dashboards/páginas liberados
+   -------------------------------------------------------------------------- */
+const WS_COMERCIAL = "comercial", DASH_COMERCIAL = "bi-comercial";
+const PAPEIS = { admin: "Administrador geral", diretor: "Diretor", usuario: "Usuário" };
+const PAPEIS_WS = { admin_ws: "Administrador do workspace", usuario: "Usuário" };
+
+const STORE_KEY = "dashRenda.portal.v2";
+const dashComercialPadrao = () => ({
+  id: DASH_COMERCIAL, nome: "BI Comercial", tipo: "interno", url: "", cor: "#E51A2B",
+  descricao: "Faturamento, planejamento (BP e Loop), clientes, devoluções e histórico, com dados do SAP 3x ao dia.",
+  paginas: PAGES.map((p) => ({ id: p.id, nome: p.nome })),
+});
+const wsComercialPadrao = () => ({ id: WS_COMERCIAL, nome: "Comercial", descricao: "Vendas, metas e mercado", cor: "#E51A2B", icone: "📈", ordem: 1, dashboards: [dashComercialPadrao()] });
+
+/* Exemplo do protótipo (no modo conectado o arquivo do OneDrive manda) */
+function seedPortal() {
+  const todas = PAGES.map((p) => p.id);
+  return {
+    versao: 2,
+    workspaces: [
+      wsComercialPadrao(),
+      { id: "producao", nome: "Produção", descricao: "Chão de fábrica, eficiência e perdas", cor: "#16A085", icone: "🏭", ordem: 2, dashboards: [
+        { id: "oee", nome: "OEE das Linhas", tipo: "link", url: "", cor: "#16A085", descricao: "Disponibilidade, performance e qualidade por linha (em construção).", paginas: [] },
+        { id: "perdas", nome: "Perdas e Refugo", tipo: "link", url: "", cor: "#3599B8", descricao: "Refugo por linha, turno e motivo (em construção).", paginas: [] } ] },
+      { id: "financeiro", nome: "Financeiro", descricao: "Resultado, custos e fluxo de caixa", cor: "#E9A23B", icone: "💰", ordem: 3, dashboards: [
+        { id: "dre", nome: "DRE Gerencial", tipo: "link", url: "", cor: "#E9A23B", descricao: "Resultado mensal por centro de lucro (em construção).", paginas: [] } ] },
+      { id: "rh", nome: "Recursos Humanos", descricao: "Pessoas, turnover e treinamentos", cor: "#586E79", icone: "👥", ordem: 4, dashboards: [] },
+    ],
+    usuarios: [
+      { email: "ti@renda.com.br", nome: "TI - Administrador", papel: "admin", acessos: {} },
+      { email: "diretoria@renda.com.br", nome: "Diretoria Industrial", papel: "diretor", acessos: {} },
+      { email: "diretoria.comercial@renda.com.br", nome: "Diretoria Comercial", papel: "usuario", acessos: { comercial: { papel: "admin_ws", dashboards: { [DASH_COMERCIAL]: todas } } } },
+      { email: "gestor.vendas@renda.com.br", nome: "Gestor de Vendas", papel: "usuario", acessos: { comercial: { papel: "usuario", dashboards: { [DASH_COMERCIAL]: ["visao", "clientes", "devolucoes"] } } } },
+      { email: "adm.financeiro@renda.com.br", nome: "Administrativo / Financeiro", papel: "usuario", acessos: {
+        comercial: { papel: "usuario", dashboards: { [DASH_COMERCIAL]: ["planejamento", "historico"] } },
+        financeiro: { papel: "usuario", dashboards: { dre: [] } } } },
+      { email: "gerente.producao@renda.com.br", nome: "Gerente de Produção", papel: "usuario", acessos: { producao: { papel: "admin_ws", dashboards: { oee: [], perdas: [] } } } },
+    ],
+  };
+}
+
+/* Converte o arquivo antigo (lista de usuários com "admin" e "paginas") para a versão 2 */
+function migrarPortal(dados) {
+  if (dados && !Array.isArray(dados) && dados.versao === 2) {
+    dados.workspaces = Array.isArray(dados.workspaces) ? dados.workspaces : [];
+    dados.usuarios = Array.isArray(dados.usuarios) ? dados.usuarios : [];
+    // garante que o BI Comercial (dashboard deste site) sempre exista
+    let ws = dados.workspaces.find((w) => w.id === WS_COMERCIAL);
+    if (!ws) dados.workspaces.unshift((ws = wsComercialPadrao()));
+    ws.dashboards = ws.dashboards || [];
+    const d = ws.dashboards.find((x) => x.id === DASH_COMERCIAL);
+    if (!d) ws.dashboards.unshift(dashComercialPadrao()); else { d.tipo = "interno"; d.paginas = PAGES.map((p) => ({ id: p.id, nome: p.nome })); }
+    dados.usuarios.forEach((u) => { u.papel = PAPEIS[u.papel] ? u.papel : "usuario"; u.acessos = u.acessos || {}; });
+    return dados;
+  }
+  const lista = Array.isArray(dados) ? dados : [];
+  return {
+    versao: 2,
+    workspaces: [wsComercialPadrao()],
+    usuarios: lista.map((u) => ({
+      email: u.email, nome: u.nome, papel: u.admin ? "admin" : "usuario",
+      acessos: u.admin ? {} : { [WS_COMERCIAL]: { papel: "usuario", dashboards: { [DASH_COMERCIAL]: (u.paginas || []).slice() } } },
+    })),
+  };
+}
 
 const Perms = {
-  _users: null,
-  load() {
-    if (this.conectado) return this._users;
-    try { this._users = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { this._users = null; }
-    if (!Array.isArray(this._users) || !this._users.length) this._users = JSON.parse(JSON.stringify(SEED_USERS));
-    return this._users;
-  },
+  db: null,
   conectado: false, // true = permissões vêm do arquivo JSON na pasta do OneDrive (m365.js)
-  save() {
-    if (!this.conectado) return localStorage.setItem(STORE_KEY, JSON.stringify(this._users));
-    M365.gravarPermissoes(this._users).catch((e) => toast("Não foi possível salvar as permissões no OneDrive: " + (e.status === 403 ? "sem permissão de edição na pasta" : e.message)));
+  load() {
+    if (this.conectado) return this.db;
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { d = null; }
+    this.db = d && d.versao === 2 && d.usuarios && d.usuarios.length ? migrarPortal(d) : seedPortal();
+    return this.db;
   },
-  usar(lista) { this._users = lista; },
-  all() { return this._users || this.load(); },
+  save() {
+    if (!this.conectado) return localStorage.setItem(STORE_KEY, JSON.stringify(this.db));
+    M365.gravarPermissoes(this.db).catch((e) => toast("Não foi possível salvar as permissões no OneDrive: " + (e.status === 403 ? "sem permissão de edição na pasta" : e.message)));
+  },
+  usar(dados) { this.db = migrarPortal(dados); },
+  all() { return (this.db || this.load()).usuarios; },
+  workspaces() { return (this.db || this.load()).workspaces.slice().sort((a, b) => (a.ordem || 99) - (b.ordem || 99) || a.nome.localeCompare(b.nome)); },
+  ws(id) { return (this.db || this.load()).workspaces.find((w) => w.id === id); },
+  dash(wsId, dashId) { const w = this.ws(wsId); return w ? (w.dashboards || []).find((d) => d.id === dashId) : null; },
   find(email) { return this.all().find((u) => u.email.toLowerCase() === String(email).toLowerCase()); },
   upsert(u) {
-    const i = this.all().findIndex((x) => x.email.toLowerCase() === u.email.toLowerCase());
-    if (i >= 0) this._users[i] = u; else this._users.push(u);
+    const l = this.all(), i = l.findIndex((x) => x.email.toLowerCase() === u.email.toLowerCase());
+    if (i >= 0) l[i] = u; else l.push(u);
     this.save();
   },
-  remove(email) { this._users = this.all().filter((u) => u.email.toLowerCase() !== email.toLowerCase()); this.save(); },
-  reset() { localStorage.removeItem(STORE_KEY); this._users = null; this.load(); },
-  canSee(user, pageId) { return !!user && (user.admin || user.paginas.includes(pageId)); },
+  remove(email) { this.db.usuarios = this.all().filter((u) => u.email.toLowerCase() !== email.toLowerCase()); this.save(); },
+  reset() { localStorage.removeItem(STORE_KEY); this.db = null; this.load(); },
+
+  /* ---- regras de acesso ---- */
+  ehAdmin(u) { return !!u && u.papel === "admin"; },
+  veTudo(u) { return !!u && (u.papel === "admin" || u.papel === "diretor"); },
+  ehAdminWs(u, wsId) { return this.ehAdmin(u) || (!!u && ((u.acessos || {})[wsId] || {}).papel === "admin_ws"); },
+  podeGerir(u) { return this.ehAdmin(u) || Object.values((u && u.acessos) || {}).some((a) => a.papel === "admin_ws"); },
+  canSeeWs(u, wsId) { return this.veTudo(u) || (!!u && !!(u.acessos || {})[wsId]); },
+  canSeeDash(u, wsId, dashId) {
+    if (this.veTudo(u) || this.ehAdminWs(u, wsId)) return true;
+    const a = ((u && u.acessos) || {})[wsId];
+    return !!(a && a.dashboards && a.dashboards[dashId]);
+  },
+  canSeePage(u, wsId, dashId, pageId) {
+    if (this.veTudo(u) || this.ehAdminWs(u, wsId)) return true;
+    const a = ((u && u.acessos) || {})[wsId], pg = a && a.dashboards && a.dashboards[dashId];
+    return Array.isArray(pg) && pg.includes(pageId);
+  },
+  // compatibilidade: páginas do BI Comercial (este site)
+  canSee(u, pageId) { return this.canSeePage(u, WS_COMERCIAL, DASH_COMERCIAL, pageId); },
+  gereDashComercial(u) { return this.ehAdminWs(u, WS_COMERCIAL); },
 };
 
 const Auth = {
@@ -796,7 +1085,7 @@ const Auth = {
   */
   signIn(email) {
     const u = Perms.find(email);
-    if (!u) return { ok: false, msg: "Seu usuário não está cadastrado no dashboard. Solicite acesso ao administrador (TI)." };
+    if (!u) return { ok: false, msg: "Seu usuário não está cadastrado no portal. Solicite acesso ao administrador (TI)." };
     this.user = u;
     sessionStorage.setItem("dashRenda.user", u.email);
     return { ok: true };
@@ -1607,10 +1896,503 @@ const PageRender = {
 </script>
 <script>
 /* ==========================================================================
+   portal.js - Portal de workspaces (tela inicial) e Gestão de acessos
+   --------------------------------------------------------------------------
+   Rotas:  #/              início (destaque + fileiras de dashboards por workspace)
+           #/w/<ws>        workspace (todos os dashboards do setor)
+           #/gestao/<aba>  gestão (usuarios | workspaces)
+   Dashboards do tipo "interno" abrem dentro deste site (BI Comercial).
+   Dashboards do tipo "link" abrem o endereço cadastrado (outro HTML do
+   mesmo repositório, por exemplo "producao/oee.html").
+   ========================================================================== */
+const slug = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
+const iniciais = (t) => String(t || "").split(/\s+/).filter((p) => /^[\p{L}\d]/u.test(p)).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+const emailValido = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+
+/* ---------- abrir dashboard (registra "Continuar de onde parou") ---------- */
+function registrarRecente(ws, dash) {
+  const k = "dashRenda.recentes." + (Auth.user ? Auth.user.email : "");
+  let l = [];
+  try { l = JSON.parse(localStorage.getItem(k)) || []; } catch (e) { l = []; }
+  l = [{ ws, dash }].concat(l.filter((x) => !(x.ws === ws && x.dash === dash))).slice(0, 8);
+  localStorage.setItem(k, JSON.stringify(l));
+}
+function recentes() {
+  try { return JSON.parse(localStorage.getItem("dashRenda.recentes." + (Auth.user ? Auth.user.email : ""))) || []; } catch (e) { return []; }
+}
+function abrirDashboard(ws, dash) {
+  const d = Perms.dash(ws, dash);
+  if (!d || !Perms.canSeeDash(Auth.user, ws, dash)) return toast("Você não tem acesso a este dashboard.");
+  if (d.tipo === "interno") {
+    registrarRecente(ws, dash);
+    if (!location.hash.startsWith(`#/d/${ws}/${dash}/`)) location.hash = `#/d/${ws}/${dash}/`;
+    return;
+  }
+  if (!d.url) { if (location.hash.startsWith("#/d/")) history.back(); return toast(`"${d.nome}" ainda está em construção.`); }
+  registrarRecente(ws, dash);
+  const sep = d.url.includes("?") ? "&" : "?";
+  location.href = `${d.url}${sep}ws=${encodeURIComponent(ws)}&dash=${encodeURIComponent(dash)}`;
+}
+
+const Portal = {
+  el() { return document.getElementById("portal"); },
+
+  render(partes) {
+    const u = Auth.user;
+    if (!u) return;
+    const rota = partes[0] || "";
+    const el = this.el();
+    const gestao = Perms.podeGerir(u);
+    const nav = (id, txt, href) => `<a href="${href}" class="${(rota || "inicio") === id ? "ativo" : ""}">${txt}</a>`;
+    el.innerHTML = `
+      <header class="ptop">
+        <a class="plogo" href="#/"><img src="${LOGO_RENDA}" alt="Renda Comercial BI"></a>
+        <nav class="pnav">${nav("inicio", "Início", "#/")}${nav("w", "Workspaces", "#/w/")}${gestao ? nav("gestao", "Gestão de acessos", "#/gestao/usuarios") : ""}</nav>
+        <div class="puser">
+          <div class="pav" title="${esc(u.email)}">${esc(iniciais(u.nome))}</div>
+          <div class="pinfo"><b>${esc(u.nome)}</b><span>${esc(PAPEIS[u.papel] || "")}</span></div>
+          <button class="pbtn ghost" id="pSair">Sair</button>
+        </div>
+      </header>
+      <main class="pmain"></main>
+      <footer class="pfoot">Indústrias Renda · Portal de BI · Versão ${esc(VERSAO)}</footer>`;
+    el.querySelector("#pSair").onclick = logout;
+    const main = el.querySelector(".pmain");
+    window.scrollTo(0, 0);
+    if (rota === "w") return partes[1] ? this.workspace(main, partes[1]) : this.listaWorkspaces(main);
+    if (rota === "gestao") return gestao ? this.gestao(main, partes[1] || "usuarios") : (location.replace("#/"), null);
+    this.inicio(main);
+  },
+
+  /* ---------- dados visíveis para o usuário ---------- */
+  meus() {
+    const u = Auth.user;
+    return Perms.workspaces().filter((w) => Perms.canSeeWs(u, w.id))
+      .map((w) => ({ ws: w, dashs: (w.dashboards || []).filter((d) => Perms.canSeeDash(u, w.id, d.id)) }));
+  },
+
+  /* ---------- card de dashboard ---------- */
+  card(ws, d, grande = false) {
+    const pronto = d.tipo === "interno" || !!d.url;
+    const npg = d.tipo === "interno" ? (d.paginas || []).filter((p) => Perms.canSeePage(Auth.user, ws.id, d.id, p.id)).length : (d.paginas || []).length;
+    const cor = d.cor || ws.cor || "#E51A2B";
+    return `<article class="pcard${grande ? " grande" : ""}${pronto ? "" : " embreve"}" data-ws="${esc(ws.id)}" data-d="${esc(d.id)}" tabindex="0">
+      <div class="pcapa" style="--c:${esc(cor)}">
+        <svg class="parte" viewBox="0 0 200 90" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points="0,70 25,58 50,64 75,40 100,46 125,28 150,34 175,16 200,22" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.5"/>
+          <g fill="rgba(255,255,255,.16)"><rect x="8" y="60" width="14" height="30"/><rect x="34" y="50" width="14" height="40"/><rect x="60" y="56" width="14" height="34"/><rect x="86" y="38" width="14" height="52"/><rect x="112" y="44" width="14" height="46"/><rect x="138" y="26" width="14" height="64"/><rect x="164" y="32" width="14" height="58"/></g>
+        </svg>
+        <span class="pws">${esc(ws.icone || "")} ${esc(ws.nome)}</span>
+        ${pronto ? "" : '<span class="pselo">Em breve</span>'}
+        <h4>${esc(d.nome)}</h4>
+      </div>
+      <div class="pdet">
+        <p>${esc(d.descricao || "")}</p>
+        <div class="pmeta">${d.tipo === "interno" ? `${npg} página(s) liberada(s)` : pronto ? "Abre em nova página" : "Em construção"}</div>
+        <button class="pbtn red sm" data-abrir>${pronto ? "▶ Abrir" : "Em breve"}</button>
+      </div>
+    </article>`;
+  },
+  ligarCards(raiz) {
+    raiz.querySelectorAll(".pcard").forEach((c) => {
+      const abrir = () => abrirDashboard(c.dataset.ws, c.dataset.d);
+      c.onclick = abrir;
+      c.onkeydown = (e) => { if (e.key === "Enter") abrir(); };
+    });
+  },
+  fileira(titulo, link, cardsHtml) {
+    return `<section class="prow"><div class="prow-h"><h3>${titulo}</h3>${link ? `<a href="${link}">Ver tudo ›</a>` : ""}</div>
+      <div class="ptrilho"><button class="pseta esq" aria-label="Anterior">‹</button><div class="pfaixa">${cardsHtml}</div><button class="pseta dir" aria-label="Próximo">›</button></div></section>`;
+  },
+  ligarTrilhos(raiz) {
+    raiz.querySelectorAll(".ptrilho").forEach((t) => {
+      const f = t.querySelector(".pfaixa");
+      const upd = () => { t.classList.toggle("ini", f.scrollLeft < 8); t.classList.toggle("fim", f.scrollLeft + f.clientWidth > f.scrollWidth - 8); };
+      t.querySelector(".esq").onclick = () => f.scrollBy({ left: -f.clientWidth * 0.85, behavior: "smooth" });
+      t.querySelector(".dir").onclick = () => f.scrollBy({ left: f.clientWidth * 0.85, behavior: "smooth" });
+      f.addEventListener("scroll", upd, { passive: true });
+      upd();
+    });
+  },
+
+  /* ---------- Início ---------- */
+  inicio(main) {
+    const u = Auth.user, meus = this.meus();
+    const todos = meus.flatMap((m) => m.dashs.map((d) => ({ ws: m.ws, d })));
+    if (!meus.length) {
+      main.innerHTML = `<div class="pvazio"><h2>Olá, ${esc(u.nome.split(" ")[0])}</h2><p>Você ainda não tem acesso a nenhum workspace. Peça acesso ao administrador do seu setor ou à TI.</p></div>`;
+      return;
+    }
+    const rec = recentes().map((r) => todos.find((t) => t.ws.id === r.ws && t.d.id === r.dash)).filter(Boolean);
+    const dest = rec[0] || todos.find((t) => t.d.tipo === "interno") || todos[0];
+    let html = "";
+    if (dest) {
+      const cor = dest.d.cor || dest.ws.cor || "#E51A2B";
+      html += `<section class="phero" style="--c:${esc(cor)}">
+        <div class="phero-arte" aria-hidden="true">${this.arte()}</div>
+        <div class="phero-txt">
+          <span class="pchip">${esc(dest.ws.icone || "")} ${esc(dest.ws.nome)}${rec[0] ? " · Visto por último" : " · Destaque"}</span>
+          <h1>${esc(dest.d.nome)}</h1>
+          <p>${esc(dest.d.descricao || "")}</p>
+          <div class="pacoes"><button class="pbtn red" id="hAbrir">▶ Abrir dashboard</button><a class="pbtn cinza" href="#/w/${esc(dest.ws.id)}">ⓘ Ver workspace</a></div>
+        </div>
+      </section>`;
+    }
+    html += `<div class="pconteudo">`;
+    if (rec.length) html += this.fileira("Continuar de onde parou", "", rec.map((t) => this.card(t.ws, t.d)).join(""));
+    html += `<section class="prow"><div class="prow-h"><h3>Seus workspaces</h3><a href="#/w/">Ver tudo ›</a></div>
+      <div class="pgrade ws">${meus.map((m) => this.wsTile(m.ws, m.dashs.length)).join("")}</div></section>`;
+    meus.forEach((m) => {
+      const extra = Perms.ehAdminWs(u, m.ws.id) ? `<a class="pcard novo" href="#/gestao/workspaces"><span>＋</span>Adicionar dashboard</a>` : "";
+      const cards = m.dashs.map((d) => this.card(m.ws, d)).join("") || '<div class="pnada">Nenhum dashboard liberado neste workspace ainda.</div>';
+      html += this.fileira(`${esc(m.ws.icone || "")} ${esc(m.ws.nome)}`, `#/w/${esc(m.ws.id)}`, cards + extra);
+    });
+    html += `</div>`;
+    main.innerHTML = html;
+    if (dest) main.querySelector("#hAbrir").onclick = () => abrirDashboard(dest.ws.id, dest.d.id);
+    this.ligarCards(main);
+    this.ligarTrilhos(main);
+  },
+  wsTile(ws, n) {
+    return `<a class="pws-tile" href="#/w/${esc(ws.id)}" style="--c:${esc(ws.cor || "#E51A2B")}">
+      <span class="pws-ico">${esc(ws.icone || iniciais(ws.nome))}</span><b>${esc(ws.nome)}</b><small>${n} dashboard(s)</small></a>`;
+  },
+  arte() {
+    // ilustração abstrata de gráficos (sem imagens externas)
+    let barras = "";
+    for (let i = 0; i < 18; i++) { const h = 60 + Math.round(140 * Math.abs(Math.sin(i * 1.7) * 0.6 + Math.cos(i * 0.6) * 0.4)); barras += `<rect x="${40 + i * 52}" y="${360 - h}" width="30" height="${h}" rx="4"/>`; }
+    return `<svg viewBox="0 0 1000 380" preserveAspectRatio="xMidYMid slice"><g fill="rgba(255,255,255,.07)">${barras}</g>
+      <polyline points="0,300 120,250 240,270 360,180 480,210 600,120 720,150 840,70 1000,90" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="4"/>
+      <polyline points="0,330 120,310 240,290 360,260 480,270 600,220 720,230 840,180 1000,170" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="3" stroke-dasharray="10 8"/></svg>`;
+  },
+
+  /* ---------- lista de workspaces ---------- */
+  listaWorkspaces(main) {
+    const meus = this.meus();
+    main.innerHTML = `<div class="pconteudo topo"><div class="ptitulo"><h2>Workspaces</h2><p>Cada setor da fábrica tem o seu espaço, com os dashboards liberados para você.</p></div>
+      ${meus.length ? `<div class="pgrade ws">${meus.map((m) => this.wsTile(m.ws, m.dashs.length)).join("")}</div>` : '<div class="pnada">Nenhum workspace liberado.</div>'}</div>`;
+  },
+
+  /* ---------- página do workspace ---------- */
+  workspace(main, id) {
+    const u = Auth.user, ws = Perms.ws(id);
+    if (!ws || !Perms.canSeeWs(u, id)) { toast("Você não tem acesso a este workspace."); return location.replace("#/"); }
+    const dashs = (ws.dashboards || []).filter((d) => Perms.canSeeDash(u, id, d.id));
+    const adm = Perms.ehAdminWs(u, id);
+    const membros = Perms.all().filter((x) => (x.acessos || {})[id]).length;
+    main.innerHTML = `
+      <section class="phero menor" style="--c:${esc(ws.cor || "#E51A2B")}">
+        <div class="phero-arte" aria-hidden="true">${this.arte()}</div>
+        <div class="phero-txt">
+          <span class="pchip">Workspace</span>
+          <h1>${esc(ws.icone || "")} ${esc(ws.nome)}</h1>
+          <p>${esc(ws.descricao || "")}</p>
+          <div class="pstats"><span><b>${dashs.length}</b> dashboard(s)</span>${adm ? `<span><b>${membros}</b> pessoa(s) com acesso</span>` : ""}</div>
+          ${adm ? `<div class="pacoes"><a class="pbtn cinza" href="#/gestao/usuarios?ws=${esc(id)}">👤 Gerenciar acessos</a><a class="pbtn cinza" href="#/gestao/workspaces">⚙ Dashboards do workspace</a></div>` : ""}
+        </div>
+      </section>
+      <div class="pconteudo"><section class="prow"><div class="prow-h"><h3>Dashboards</h3></div>
+        ${dashs.length ? `<div class="pgrade">${dashs.map((d) => this.card(ws, d, true)).join("")}</div>` : '<div class="pnada">Nenhum dashboard liberado neste workspace ainda.</div>'}
+      </section></div>`;
+    this.ligarCards(main);
+  },
+
+  /* ======================================================================
+     GESTÃO DE ACESSOS
+     ====================================================================== */
+  gestao(main, abaRaw) {
+    const u = Auth.user;
+    const [aba, qs] = String(abaRaw).split("?");
+    const filtroWs = new URLSearchParams(qs || "").get("ws") || "";
+    const admin = Perms.ehAdmin(u);
+    main.innerHTML = `<div class="pconteudo topo">
+      <div class="ptitulo"><h2>Gestão de acessos</h2>
+        <p>${admin ? "Você é administrador geral: gerencia todos os usuários, papéis, workspaces e dashboards." : "Você administra: " + esc(this.wsGeridos().map((w) => w.nome).join(", ")) + ". Aqui você libera pessoas e páginas desses workspaces."}</p></div>
+      <div class="ptabs"><a href="#/gestao/usuarios" class="${aba === "usuarios" ? "ativo" : ""}">Usuários e papéis</a><a href="#/gestao/workspaces" class="${aba === "workspaces" ? "ativo" : ""}">Workspaces e dashboards</a></div>
+      <div class="pgest"></div>
+      ${Perms.conectado ? `<p class="pobs">As alterações são gravadas no arquivo ${esc(CONFIG.arquivoPermissoes)}, na pasta do OneDrive. Para gravar, o aplicativo precisa da permissão Files.ReadWrite.All.</p>`
+        : `<p class="pobs">Protótipo: as alterações ficam só neste navegador. <button class="pbtn ghost sm" id="gReset">Restaurar exemplo</button></p>`}
+    </div>`;
+    const box = main.querySelector(".pgest");
+    if (main.querySelector("#gReset")) main.querySelector("#gReset").onclick = () => { Perms.reset(); Auth.user = Perms.find(u.email) || Perms.find("ti@renda.com.br"); rotear(); };
+    if (aba === "workspaces") this.gestaoWorkspaces(box); else this.gestaoUsuarios(box, filtroWs);
+  },
+  wsGeridos() { const u = Auth.user; return Perms.workspaces().filter((w) => Perms.ehAdminWs(u, w.id)); },
+
+  /* ---------- usuários ---------- */
+  gestaoUsuarios(box, filtroWs) {
+    const eu = Auth.user, admin = Perms.ehAdmin(eu), geridos = this.wsGeridos();
+    const idsGeridos = new Set(geridos.map((w) => w.id));
+    const visiveis = () => Perms.all().filter((x) => admin || Object.keys(x.acessos || {}).some((k) => idsGeridos.has(k)) || x.email === eu.email);
+    box.innerHTML = `
+      <div class="pbarra">
+        <input id="gBusca" type="search" placeholder="Buscar por nome ou e-mail">
+        <select id="gWs"><option value="">Todos os workspaces</option>${geridos.map((w) => `<option value="${esc(w.id)}"${w.id === filtroWs ? " selected" : ""}>${esc(w.nome)}</option>`).join("")}</select>
+        <span class="pesp"></span>
+        <button class="pbtn red" id="gNovo">＋ Novo usuário</button>
+      </div>
+      <div class="ptabela-w"><table class="ptabela"><thead><tr><th>Pessoa</th><th>Papel geral</th><th>Workspaces e papéis</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="plegenda"><b>Papéis:</b> Administrador geral (gerencia tudo) · Diretor (vê tudo) · Administrador do workspace (gerencia pessoas e dashboards do setor) · Usuário (vê o que foi liberado).</div>`;
+    const tbody = box.querySelector("tbody");
+    const desenhar = () => {
+      const q = box.querySelector("#gBusca").value.trim().toLowerCase(), wf = box.querySelector("#gWs").value;
+      const lista = visiveis().filter((x) => (!q || (x.nome + " " + x.email).toLowerCase().includes(q)) && (!wf || (x.acessos || {})[wf] || Perms.veTudo(x)))
+        .sort((a, b) => ({ admin: 0, diretor: 1, usuario: 2 }[a.papel] - { admin: 0, diretor: 1, usuario: 2 }[b.papel]) || a.nome.localeCompare(b.nome));
+      tbody.innerHTML = lista.map((x) => {
+        const chips = Perms.veTudo(x) ? '<span class="ptag tudo">Todos os workspaces</span>'
+          : Object.entries(x.acessos || {}).map(([k, a]) => { const w = Perms.ws(k); return w ? `<span class="ptag${a.papel === "admin_ws" ? " adm" : ""}">${esc(w.nome)}${a.papel === "admin_ws" ? " · Admin" : ""}</span>` : ""; }).join("") || '<span class="pmut">Sem acesso</span>';
+        return `<tr data-e="${esc(x.email)}"><td><div class="ppessoa"><div class="pav sm">${esc(iniciais(x.nome))}</div><div><b>${esc(x.nome)}</b><small>${esc(x.email)}</small></div></div></td>
+          <td><span class="ppapel ${esc(x.papel)}">${esc(PAPEIS[x.papel])}</span></td><td>${chips}</td>
+          <td class="pacoes-l"><button class="pbtn ghost sm" data-ed>Editar</button>${x.email !== eu.email ? `<button class="pbtn ghost sm perigo" data-rm>${admin ? "Remover" : "Retirar acesso"}</button>` : ""}</td></tr>`;
+      }).join("") || '<tr><td colspan="4" class="pmut">Nenhuma pessoa encontrada.</td></tr>';
+      tbody.querySelectorAll("tr[data-e]").forEach((tr) => {
+        const x = Perms.find(tr.dataset.e);
+        tr.querySelector("[data-ed]").onclick = () => this.editarUsuario(x, desenhar);
+        const rm = tr.querySelector("[data-rm]");
+        if (rm) rm.onclick = () => this.removerUsuario(x, desenhar);
+      });
+    };
+    box.querySelector("#gBusca").oninput = desenhar;
+    box.querySelector("#gWs").onchange = desenhar;
+    box.querySelector("#gNovo").onclick = () => this.editarUsuario(null, desenhar);
+    desenhar();
+  },
+  removerUsuario(x, depois) {
+    const eu = Auth.user;
+    if (Perms.ehAdmin(eu)) {
+      if (x.papel === "admin" && Perms.all().filter((y) => y.papel === "admin").length <= 1) return toast("É preciso ter pelo menos um administrador geral.");
+      this.confirmar(`Remover ${x.nome} do portal? A pessoa perde o acesso a todos os workspaces.`, () => { Perms.remove(x.email); toast(`${x.nome} removido`); depois(); });
+    } else {
+      const ids = this.wsGeridos().map((w) => w.id).filter((k) => (x.acessos || {})[k]);
+      this.confirmar(`Retirar o acesso de ${x.nome} aos workspaces que você administra?`, () => { ids.forEach((k) => delete x.acessos[k]); Perms.upsert(x); toast(`Acesso de ${x.nome} retirado`); depois(); });
+    }
+  },
+
+  /* Editor de usuário: papel geral + acesso por workspace, dashboard e página */
+  editarUsuario(orig, depois) {
+    const eu = Auth.user, admin = Perms.ehAdmin(eu);
+    const novo = !orig;
+    const x = orig ? JSON.parse(JSON.stringify(orig)) : { nome: "", email: "", papel: "usuario", acessos: {} };
+    x.acessos = x.acessos || {};
+    const geridos = this.wsGeridos();
+    const blocoWs = (w) => {
+      const a = x.acessos[w.id];
+      const nivel = a ? a.papel : "";
+      const dashs = (w.dashboards || []).map((d) => {
+        const sel = a && a.dashboards && a.dashboards[d.id];
+        const total = nivel === "admin_ws";
+        const pgs = (d.paginas || []).map((p) => `<label class="ppg"><input type="checkbox" data-pg="${esc(p.id)}" ${total || (Array.isArray(sel) && sel.includes(p.id)) ? "checked" : ""} ${total ? "disabled" : ""}> ${esc(p.nome)}</label>`).join("");
+        return `<div class="pdash" data-d="${esc(d.id)}"><label class="pdl"><input type="checkbox" data-dash ${total || sel ? "checked" : ""} ${total ? "disabled" : ""}> <b>${esc(d.nome)}</b>${d.paginas && d.paginas.length ? `<span class="pmut"> · ${d.paginas.length} página(s)</span>` : ""}</label>
+          ${pgs ? `<div class="ppgs">${pgs}<button type="button" class="plink" data-todas>marcar todas</button></div>` : ""}</div>`;
+      }).join("") || '<div class="pmut">Este workspace ainda não tem dashboards.</div>';
+      return `<fieldset class="pwsbloco" data-ws="${esc(w.id)}" style="--c:${esc(w.cor || "#E51A2B")}">
+        <legend>${esc(w.icone || "")} ${esc(w.nome)}</legend>
+        <select data-nivel><option value="">Sem acesso</option><option value="usuario"${nivel === "usuario" ? " selected" : ""}>Usuário</option><option value="admin_ws"${nivel === "admin_ws" ? " selected" : ""}>Administrador do workspace</option></select>
+        <div class="pdashs"${nivel ? "" : " hidden"}>${nivel === "admin_ws" ? '<div class="pmut">Administrador do workspace vê todos os dashboards e páginas deste setor.</div>' : ""}${dashs}</div>
+      </fieldset>`;
+    };
+    const html = `
+      <div class="pform2">
+        <label>Nome<input id="uNome" value="${esc(x.nome)}" placeholder="Nome e setor (ex.: Gestor Regional NE)"></label>
+        <label>E-mail corporativo<input id="uEmail" type="email" value="${esc(x.email)}" ${novo ? "" : "disabled"} placeholder="nome@renda.com.br"></label>
+        <label>Papel geral<select id="uPapel" ${admin ? "" : "disabled"}>${Object.entries(PAPEIS).map(([k, v]) => `<option value="${k}"${x.papel === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+      </div>
+      <div class="ptudo"${Perms.veTudo(x) ? "" : " hidden"}>Este papel tem acesso a todos os workspaces, dashboards e páginas.</div>
+      <div class="pwss"${Perms.veTudo(x) ? " hidden" : ""}>${geridos.map(blocoWs).join("")}</div>`;
+    const m = this.modal(novo ? "Novo usuário" : "Editar acesso", html, () => {
+      const nome = m.querySelector("#uNome").value.trim();
+      const email = (novo ? m.querySelector("#uEmail").value : x.email).trim().toLowerCase();
+      const papel = m.querySelector("#uPapel").value;
+      if (!nome) return toast("Informe o nome"), false;
+      if (novo && !emailValido(email)) return toast("Informe um e-mail válido"), false;
+      if (novo && Perms.find(email)) return toast("Este e-mail já está cadastrado. Use Editar."), false;
+      if (orig && orig.papel === "admin" && papel !== "admin") {
+        if (orig.email === eu.email) return toast("Você não pode remover seu próprio papel de administrador geral."), false;
+        if (Perms.all().filter((y) => y.papel === "admin").length <= 1) return toast("É preciso ter pelo menos um administrador geral."), false;
+      }
+      // não deixa um administrador do workspace tirar o próprio papel
+      if (orig && orig.email === eu.email && !admin) {
+        const perde = [...m.querySelectorAll(".pwsbloco")].some((fs) => ((orig.acessos || {})[fs.dataset.ws] || {}).papel === "admin_ws" && fs.querySelector("[data-nivel]").value !== "admin_ws");
+        if (perde) return toast("Você não pode remover seu próprio papel de administrador do workspace."), false;
+      }
+      x.nome = nome; x.email = email; x.papel = admin ? papel : x.papel;
+      // acessos dos workspaces que o editor gerencia (os demais ficam como estavam)
+      m.querySelectorAll(".pwsbloco").forEach((fs) => {
+        const wsId = fs.dataset.ws, nivel = fs.querySelector("[data-nivel]").value;
+        if (!nivel) { delete x.acessos[wsId]; return; }
+        const dashboards = {};
+        fs.querySelectorAll(".pdash").forEach((pd) => {
+          if (nivel !== "admin_ws" && !pd.querySelector("[data-dash]").checked) return;
+          dashboards[pd.dataset.d] = [...pd.querySelectorAll("[data-pg]")].filter((c) => c.checked || nivel === "admin_ws").map((c) => c.dataset.pg);
+        });
+        x.acessos[wsId] = { papel: nivel, dashboards };
+      });
+      Perms.upsert(x);
+      if (orig) Object.assign(orig, x);
+      if (x.email === eu.email) Auth.user = Perms.find(eu.email);
+      toast(`Acesso de ${x.nome} salvo`);
+      depois();
+      return true;
+    });
+    // interações do editor
+    const papelSel = m.querySelector("#uPapel");
+    papelSel.onchange = () => {
+      const tudo = papelSel.value !== "usuario";
+      m.querySelector(".ptudo").hidden = !tudo; m.querySelector(".pwss").hidden = tudo;
+    };
+    const ligarBloco = (fs) => {
+      const w = Perms.ws(fs.dataset.ws);
+      // guarda as marcações atuais antes de redesenhar o bloco ao trocar o nível de acesso
+      fs.querySelector("[data-nivel]").onchange = (e) => {
+        const nivel = e.target.value;
+        const dashboards = {};
+        fs.querySelectorAll(".pdash").forEach((pd) => { if (pd.querySelector("[data-dash]").checked) dashboards[pd.dataset.d] = [...pd.querySelectorAll("[data-pg]:checked")].map((c) => c.dataset.pg); });
+        if (nivel) x.acessos[w.id] = { papel: nivel, dashboards }; else delete x.acessos[w.id];
+        const tmp = document.createElement("div"); tmp.innerHTML = blocoWs(w);
+        const novoFs = tmp.firstElementChild; fs.replaceWith(novoFs); ligarBloco(novoFs);
+      };
+      fs.querySelectorAll(".pdash").forEach((pd) => {
+        const cb = pd.querySelector("[data-dash]"), pgs = [...pd.querySelectorAll("[data-pg]")];
+        if (cb.disabled) return;
+        // marcar o dashboard libera todas as páginas; desmarcar retira todas
+        cb.onchange = () => pgs.forEach((p) => (p.checked = cb.checked));
+        pgs.forEach((p) => (p.onchange = () => { cb.checked = pgs.some((q) => q.checked) || (!pgs.length && cb.checked); }));
+        const todas = pd.querySelector("[data-todas]");
+        if (todas) todas.onclick = () => { const marcar = pgs.some((p) => !p.checked); pgs.forEach((p) => (p.checked = marcar)); cb.checked = marcar; };
+      });
+    };
+    m.querySelectorAll(".pwsbloco").forEach(ligarBloco);
+  },
+
+  /* ---------- workspaces e dashboards ---------- */
+  gestaoWorkspaces(box) {
+    const eu = Auth.user, admin = Perms.ehAdmin(eu);
+    const lista = this.wsGeridos();
+    box.innerHTML = `
+      <div class="pbarra"><span class="pmut">${admin ? "Crie workspaces para cada setor e cadastre os dashboards de cada um." : "Você pode cadastrar e editar os dashboards dos workspaces que administra."}</span><span class="pesp"></span>
+        ${admin ? '<button class="pbtn red" id="gNovoWs">＋ Novo workspace</button>' : ""}</div>
+      <div class="pwslista">${lista.map((w) => `
+        <section class="pwsg" data-ws="${esc(w.id)}" style="--c:${esc(w.cor || "#E51A2B")}">
+          <header><span class="pws-ico">${esc(w.icone || iniciais(w.nome))}</span><div><h4>${esc(w.nome)}</h4><small>${esc(w.descricao || "")}</small></div><span class="pesp"></span>
+            ${admin ? `<button class="pbtn ghost sm" data-edws>Editar</button>${w.id !== WS_COMERCIAL ? '<button class="pbtn ghost sm perigo" data-rmws>Excluir</button>' : ""}` : ""}
+            <button class="pbtn cinza sm" data-novod>＋ Dashboard</button></header>
+          <table class="ptabela"><thead><tr><th>Dashboard</th><th>Tipo</th><th>Endereço / páginas</th><th></th></tr></thead><tbody>
+          ${(w.dashboards || []).map((d) => `<tr data-d="${esc(d.id)}"><td><span class="pbola" style="background:${esc(d.cor || w.cor || "#E51A2B")}"></span><b>${esc(d.nome)}</b><small class="pdesc">${esc(d.descricao || "")}</small></td>
+            <td>${d.tipo === "interno" ? "Interno (este site)" : "Página própria"}</td>
+            <td>${d.tipo === "interno" ? (d.paginas || []).map((p) => esc(p.nome)).join(", ") : d.url ? `<code>${esc(d.url)}</code>${d.paginas && d.paginas.length ? `<br><small>${d.paginas.map((p) => esc(p.nome)).join(", ")}</small>` : ""}` : '<span class="pmut">Em construção (sem endereço)</span>'}</td>
+            <td class="pacoes-l"><button class="pbtn ghost sm" data-edd>Editar</button>${d.id !== DASH_COMERCIAL ? '<button class="pbtn ghost sm perigo" data-rmd>Excluir</button>' : ""}</td></tr>`).join("") || '<tr><td colspan="4" class="pmut">Nenhum dashboard cadastrado.</td></tr>'}
+          </tbody></table>
+        </section>`).join("") || '<div class="pnada">Nenhum workspace para gerenciar.</div>'}</div>`;
+    const redesenhar = () => this.gestaoWorkspaces(box);
+    if (box.querySelector("#gNovoWs")) box.querySelector("#gNovoWs").onclick = () => this.editarWorkspace(null, redesenhar);
+    box.querySelectorAll(".pwsg").forEach((sec) => {
+      const w = Perms.ws(sec.dataset.ws);
+      const ed = sec.querySelector("[data-edws]"); if (ed) ed.onclick = () => this.editarWorkspace(w, redesenhar);
+      const rm = sec.querySelector("[data-rmws]");
+      if (rm) rm.onclick = () => this.confirmar(`Excluir o workspace "${w.nome}"? Os acessos das pessoas a ele também serão removidos.`, () => {
+        Perms.db.workspaces = Perms.db.workspaces.filter((y) => y.id !== w.id);
+        Perms.all().forEach((x) => { if (x.acessos) delete x.acessos[w.id]; });
+        Perms.save(); toast(`Workspace ${w.nome} excluído`); redesenhar();
+      });
+      sec.querySelector("[data-novod]").onclick = () => this.editarDashboard(w, null, redesenhar);
+      sec.querySelectorAll("tr[data-d]").forEach((tr) => {
+        const d = (w.dashboards || []).find((y) => y.id === tr.dataset.d);
+        tr.querySelector("[data-edd]").onclick = () => this.editarDashboard(w, d, redesenhar);
+        const rd = tr.querySelector("[data-rmd]");
+        if (rd) rd.onclick = () => this.confirmar(`Excluir o dashboard "${d.nome}"? Os acessos a ele também serão removidos.`, () => {
+          w.dashboards = w.dashboards.filter((y) => y.id !== d.id);
+          Perms.all().forEach((x) => { const a = (x.acessos || {})[w.id]; if (a && a.dashboards) delete a.dashboards[d.id]; });
+          Perms.save(); toast(`Dashboard ${d.nome} excluído`); redesenhar();
+        });
+      });
+    });
+  },
+  editarWorkspace(w, depois) {
+    const novo = !w;
+    const v = w || { nome: "", descricao: "", icone: "🏭", cor: "#16A085", ordem: Perms.db.workspaces.length + 1 };
+    const m = this.modal(novo ? "Novo workspace" : "Editar workspace", `
+      <div class="pform2">
+        <label>Nome do setor<input id="wNome" value="${esc(v.nome)}" placeholder="Ex.: Produção"></label>
+        <label>Descrição<input id="wDesc" value="${esc(v.descricao || "")}" placeholder="Ex.: Chão de fábrica, eficiência e perdas"></label>
+        <label>Ícone (emoji)<input id="wIco" value="${esc(v.icone || "")}" maxlength="4"></label>
+        <label>Cor<input id="wCor" type="color" value="${esc(v.cor || "#16A085")}"></label>
+        <label>Ordem no portal<input id="wOrd" type="number" min="1" value="${esc(v.ordem || 1)}"></label>
+      </div>`, () => {
+      const nome = m.querySelector("#wNome").value.trim();
+      if (!nome) return toast("Informe o nome do workspace"), false;
+      const dados = { nome, descricao: m.querySelector("#wDesc").value.trim(), icone: m.querySelector("#wIco").value.trim(), cor: m.querySelector("#wCor").value, ordem: +m.querySelector("#wOrd").value || 99 };
+      if (novo) {
+        let id = slug(nome), n = 2; while (Perms.ws(id)) id = slug(nome) + "-" + n++;
+        Perms.db.workspaces.push(Object.assign({ id, dashboards: [] }, dados));
+      } else Object.assign(w, dados);
+      Perms.save(); toast(`Workspace ${nome} salvo`); depois(); return true;
+    });
+  },
+  editarDashboard(w, d, depois) {
+    const novo = !d, interno = d && d.tipo === "interno";
+    const v = d || { nome: "", descricao: "", url: "", cor: w.cor || "#E51A2B", paginas: [] };
+    const m = this.modal(novo ? `Novo dashboard · ${w.nome}` : "Editar dashboard", `
+      <div class="pform2">
+        <label>Nome<input id="dNome" value="${esc(v.nome)}" placeholder="Ex.: OEE das Linhas"></label>
+        <label>Cor da capa<input id="dCor" type="color" value="${esc(v.cor || "#E51A2B")}"></label>
+        <label class="lg">Descrição<input id="dDesc" value="${esc(v.descricao || "")}" placeholder="O que este dashboard mostra"></label>
+        ${interno ? '<p class="pmut lg">Este é o dashboard interno deste site. As páginas são fixas e as permissões por página são definidas em Gestão de acessos ou na tela "Acessos" do próprio dashboard.</p>' : `
+        <label class="lg">Endereço da página<input id="dUrl" value="${esc(v.url || "")}" placeholder="Ex.: producao/oee.html (arquivo no mesmo repositório) - deixe vazio enquanto estiver em construção"></label>
+        <label class="lg">Páginas (uma por linha, opcional)<textarea id="dPgs" rows="4" placeholder="Visão Geral&#10;Perdas por Linha">${esc((v.paginas || []).map((p) => p.nome).join("\n"))}</textarea></label>`}
+      </div>`, () => {
+      const nome = m.querySelector("#dNome").value.trim();
+      if (!nome) return toast("Informe o nome do dashboard"), false;
+      const dados = { nome, descricao: m.querySelector("#dDesc").value.trim(), cor: m.querySelector("#dCor").value };
+      if (!interno) {
+        dados.tipo = "link";
+        dados.url = m.querySelector("#dUrl").value.trim();
+        const antigas = new Map((v.paginas || []).map((p) => [p.nome, p.id]));
+        const usados = new Set();
+        dados.paginas = m.querySelector("#dPgs").value.split("\n").map((t) => t.trim()).filter(Boolean).map((nomeP) => {
+          let id = antigas.get(nomeP) || slug(nomeP), n = 2; while (usados.has(id)) id = slug(nomeP) + "-" + n++;
+          usados.add(id); return { id, nome: nomeP };
+        });
+      }
+      w.dashboards = w.dashboards || [];
+      if (novo) {
+        let id = slug(nome), n = 2; while (w.dashboards.some((y) => y.id === id)) id = slug(nome) + "-" + n++;
+        w.dashboards.push(Object.assign({ id }, dados));
+      } else Object.assign(d, dados);
+      Perms.save(); toast(`Dashboard ${nome} salvo`); depois(); return true;
+    });
+  },
+
+  /* ---------- modal e confirmação ---------- */
+  modal(titulo, corpo, aoSalvar) {
+    document.getElementById("pModal")?.remove();
+    const w = document.createElement("div");
+    w.id = "pModal"; w.className = "pmodal-bg";
+    w.innerHTML = `<div class="pmodal" role="dialog" aria-modal="true"><header><h3>${esc(titulo)}</h3><button class="px" aria-label="Fechar">✕</button></header>
+      <div class="pmodal-corpo">${corpo}</div>
+      <footer><button class="pbtn ghost" data-c>Cancelar</button><button class="pbtn red" data-s>Salvar</button></footer></div>`;
+    document.body.appendChild(w);
+    const fechar = () => w.remove();
+    w.querySelector(".px").onclick = fechar;
+    w.querySelector("[data-c]").onclick = fechar;
+    w.onclick = (e) => { if (e.target === w) fechar(); };
+    w.querySelector("[data-s]").onclick = () => { if (aoSalvar() !== false) fechar(); };
+    setTimeout(() => { const f = w.querySelector("input:not([disabled]),select"); if (f) f.focus(); }, 30);
+    return w;
+  },
+  confirmar(msg, ok) {
+    const m = this.modal("Confirmar", `<p>${esc(msg)}</p>`, () => { ok(); return true; });
+    m.querySelector("[data-s]").textContent = "Confirmar";
+    m.querySelector("[data-s]").classList.add("perigo");
+  },
+};
+
+</script>
+<script>
+/* ==========================================================================
    app.js - Estrutura comum das páginas, navegação, segmentações e telas de
    administração (usuários/permissões e carga de dados).
    ========================================================================== */
-const VERSAO = "15/12/2026 12:00";
+const VERSAO = "15/12/2026 14:00";
 const App = {
   canvas: null,
   charts: [],
@@ -1618,7 +2400,10 @@ const App = {
   source: "",
   page: "visao",
   files: {},
+  modo: "portal",        // "portal" (workspaces/gestão) ou "dash" (BI Comercial)
+  dadosProntos: false,   // dados do BI Comercial carregados (carga sob demanda)
 };
+const ROTA_DASH = `#/d/${WS_COMERCIAL}/${DASH_COMERCIAL}/`;
 
 /* ---------- Filtros cruzados ---------- */
 function toggleCross(dim, key, label) {
@@ -1650,6 +2435,7 @@ function aplicarFiltros() {
 
 /* ---------- Escala do canvas (Ajustar à página) ---------- */
 function fit() {
+  if (App.modo !== "dash") return;
   // largura e altura disponíveis (em tela cheia, a tela inteira)
   const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
   App.canvas.style.transform = `scale(${scale})`;
@@ -1674,14 +2460,15 @@ function frame(title, showSlicers = true) {
   });
   // ferramentas: exportar PDF e tela cheia
   const tl = place("tools", 24, 560, 221, null,
-    `<button data-t="pdf" title="Gera um PDF da página atual">⇩ Exportar PDF</button><button data-t="fs" title="Mostrar o dashboard em tela cheia">${emTelaCheia() ? "✕ Sair da tela cheia" : "⛶ Tela cheia"}</button>`);
+    `<button data-t="ini" title="Voltar ao portal de workspaces">⌂ Workspaces</button><button data-t="pdf" title="Gera um PDF da página atual">⇩ Exportar PDF</button><button data-t="fs" title="Mostrar o dashboard em tela cheia">${emTelaCheia() ? "✕ Sair da tela cheia" : "⛶ Tela cheia"}</button>`);
   tl.querySelector('[data-t="pdf"]').onclick = exportarPDF;
+  tl.querySelector('[data-t="ini"]').onclick = () => { location.hash = `#/w/${WS_COMERCIAL}`; };
   tl.querySelector('[data-t="fs"]').onclick = alternarTelaCheia;
   const u = Auth.user;
   const ub = place("userbox", 22, 774, 225, 168,
     `<div class="uname" title="${esc(u.nome)}">${esc(u.nome)}</div><div class="umail" title="${esc(u.email)}">${esc(u.email)}</div>
      <div class="upd" title="${esc(App.source)}">${esc(App.source)}</div><div class="upd">Versão ${VERSAO}</div>
-     <div class="row">${u.admin ? '<button class="primary" data-a="admin">Usuários</button><button data-a="dados">Dados</button>' : ""}<button data-a="sair">Sair</button></div>`);
+     <div class="row">${Perms.gereDashComercial(u) ? '<button class="primary" data-a="admin">Acessos</button><button data-a="dados">Dados</button>' : ""}<button data-a="sair">Sair</button></div>`);
   ub.querySelectorAll("button").forEach((b) => (b.onclick = () => (b.dataset.a === "sair" ? logout() : go(b.dataset.a))));
   place("logo-bottom", 0, 960, 269, 120, `<img alt="" src="${LOGO_BI}">`);
 
@@ -1847,14 +2634,15 @@ async function alternarTelaCheia() {
 
 /* ---------- Renderização ---------- */
 function render() {
+  if (App.modo !== "dash") return;        // no portal não há canvas do dashboard
   App.charts.forEach((c) => c.dispose());
   App.charts = [];
   App.canvas.innerHTML = "";
   const u = Auth.user;
   if (!u) return;
   if (App.page === "admin" || App.page === "dados") {
-    if (!u.admin) { App.page = firstPage(); return render(); }
-    frame(App.page === "admin" ? "Usuários e Permissões" : "Base de Dados", false);
+    if (!Perms.gereDashComercial(u)) { App.page = firstPage(); return render(); }
+    frame(App.page === "admin" ? "Acessos do BI Comercial" : "Base de Dados", false);
     (App.page === "admin" ? renderAdmin : renderDados)();
   } else {
     const p = PAGES.find((x) => x.id === App.page);
@@ -1872,8 +2660,55 @@ function render() {
   fit();
 }
 function firstPage() { const p = PAGES.find((x) => Perms.canSee(Auth.user, x.id)); return p ? p.id : null; }
-function go(id) { location.hash = "#/" + id; }
-window.addEventListener("hashchange", () => { App.page = location.hash.replace("#/", "") || firstPage(); render(); });
+function go(id) { location.hash = ROTA_DASH + id; }
+
+/* ---------- Rotas: portal (#/, #/w/<ws>, #/gestao) e BI Comercial (#/d/comercial/bi-comercial/<página>) ---------- */
+async function rotear() {
+  if (!Auth.user) return;
+  const h = location.hash.replace(/^#\/?/, "");
+  const partes = h.split("/").map(decodeURIComponent);
+  // links antigos (#/visao, #/admin...) continuam funcionando
+  if (partes.length === 1 && (PAGES.some((p) => p.id === partes[0]) || partes[0] === "admin" || partes[0] === "dados")) { location.replace(ROTA_DASH + partes[0]); return; }
+  if (partes[0] === "d") {
+    const [, ws, dash, pg] = partes;
+    const d = Perms.dash(ws, dash);
+    if (!d || !Perms.canSeeDash(Auth.user, ws, dash)) { toast("Você não tem acesso a este dashboard."); location.replace("#/"); return; }
+    if (d.tipo !== "interno") return abrirDashboard(ws, dash);
+    entrarModo("dash");
+    if (!App.dadosProntos) {
+      try { await garantirDados(); }
+      catch (e) { console.error(e); loading(); toast("Erro ao carregar os dados: " + (e.status === 403 || e.status === 404 ? "sem acesso à pasta de dados do OneDrive." : e.message), 6000); location.replace(`#/w/${ws}`); return; }
+    }
+    App.page = pg || firstPage();
+    return render();
+  }
+  entrarModo("portal");
+  Portal.render(partes);
+}
+function entrarModo(m) {
+  if (App.modo === m) return;
+  App.modo = m;
+  document.body.classList.toggle("modo-portal", m === "portal");
+  document.documentElement.classList.toggle("modo-portal", m === "portal");
+  if (m === "portal") { App.charts.forEach((c) => c.dispose()); App.charts = []; App.canvas.innerHTML = ""; }
+  else document.getElementById("portal").innerHTML = "";
+}
+/* Carrega os dados do BI Comercial só quando alguém abre o dashboard */
+let _intervaloDados = 0;
+async function garantirDados() {
+  if (App.dadosProntos) return;
+  if (Perms.conectado) {
+    loading("Carregando dados do SAP...");
+    await carregarDoOneDrive();
+    loading();
+    if (!_intervaloDados) {
+      _intervaloDados = setInterval(atualizarSeMudou, Math.max(1, CONFIG.atualizarMinutos) * 60000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden && App.modo === "dash") atualizarSeMudou(); });
+    }
+  } else loadData();
+  App.dadosProntos = true;
+}
+window.addEventListener("hashchange", rotear);
 
 function toast(msg, ms = 2600) {
   const t = document.createElement("div");
@@ -1883,40 +2718,56 @@ function toast(msg, ms = 2600) {
 
 /* ---------- Tela: usuários e permissões ---------- */
 function renderAdmin() {
+  // Acesso às páginas do BI Comercial, dentro do workspace Comercial (mesma tela de antes)
   const box = place("card screen", 300, 175, 1602, 880);
-  const users = Perms.all();
+  const ws = WS_COMERCIAL, dash = DASH_COMERCIAL, eu = Auth.user;
+  const membros = Perms.all().filter((u) => (u.acessos || {})[ws] || Perms.veTudo(u));
+  const fixo = (u) => Perms.veTudo(u);
   box.innerHTML = `
-    <h3>Cadastro de usuários</h3>
-    <p class="sub">Marque as páginas que cada pessoa pode ver. Administradores veem todas as páginas e acessam esta tela.
-      No protótipo o cadastro fica neste navegador; na versão final ele fica numa lista do SharePoint e o login é a conta Microsoft 365.</p>
+    <h3>Acesso às páginas do BI Comercial</h3>
+    <p class="sub">Marque as páginas que cada pessoa do workspace <b>Comercial</b> pode ver. Administradores gerais, diretores e administradores do workspace veem todas as páginas.
+      Para dar acesso a outros workspaces ou mudar papéis gerais, use <a href="#/gestao">Gestão de acessos</a> no portal.</p>
     <div class="form"><input id="nNome" placeholder="Nome (ex.: Gestor Regional NE)"><input id="nEmail" type="email" placeholder="E-mail corporativo (ex.: nome@renda.com.br)">
-      <button class="btn red" id="btnAdd">Adicionar usuário</button></div>
-    <table class="utable"><thead><tr><th>Nome</th><th>E-mail</th>${PAGES.map((p) => `<th class="c">${esc(p.nome)}</th>`).join("")}<th class="c">Admin</th><th></th></tr></thead>
-    <tbody>${users.map((u, i) => `<tr data-i="${i}"><td>${esc(u.nome)}</td><td>${esc(u.email)}</td>
-      ${PAGES.map((p) => `<td class="c"><input type="checkbox" data-p="${p.id}" ${u.paginas.includes(p.id) ? "checked" : ""}></td>`).join("")}
-      <td class="c"><input type="checkbox" data-adm ${u.admin ? "checked" : ""}></td>
-      <td><button class="btn link" data-del>Remover</button></td></tr>`).join("")}</tbody></table>
+      <button class="btn red" id="btnAdd">Adicionar ao workspace</button></div>
+    <table class="utable"><thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th>${PAGES.map((p) => `<th class="c">${esc(p.nome)}</th>`).join("")}<th></th></tr></thead>
+    <tbody>${membros.map((u, i) => {
+      const a = (u.acessos || {})[ws] || { papel: "usuario", dashboards: {} };
+      const total = fixo(u) || a.papel === "admin_ws";
+      const pgs = (a.dashboards || {})[dash] || [];
+      const papel = fixo(u) ? `<span class="tagp">${PAPEIS[u.papel]}</span>`
+        : `<select data-papel><option value="usuario"${a.papel !== "admin_ws" ? " selected" : ""}>Usuário</option><option value="admin_ws"${a.papel === "admin_ws" ? " selected" : ""}>Admin do workspace</option></select>`;
+      return `<tr data-i="${i}"><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${papel}</td>
+        ${PAGES.map((p) => `<td class="c"><input type="checkbox" data-p="${p.id}" ${total || pgs.includes(p.id) ? "checked" : ""} ${total ? "disabled" : ""}></td>`).join("")}
+        <td>${fixo(u) ? "" : '<button class="btn link" data-del>Remover</button>'}</td></tr>`;
+    }).join("")}</tbody></table>
     ${Perms.conectado ? `<p class="sub" style="margin-top:16px">As permissões ficam no arquivo ${esc(CONFIG.arquivoPermissoes)}, na pasta de dados do OneDrive. Só quem pode editar essa pasta consegue salvar alterações.</p>` : '<div style="margin-top:18px;display:flex;gap:10px"><button class="btn" id="btnReset">Restaurar usuários de exemplo</button></div>'}`;
   box.querySelectorAll("tbody tr").forEach((tr) => {
-    const u = users[+tr.dataset.i];
+    const u = membros[+tr.dataset.i];
+    const acesso = () => { u.acessos = u.acessos || {}; const a = (u.acessos[ws] = u.acessos[ws] || { papel: "usuario", dashboards: {} }); a.dashboards = a.dashboards || {}; return a; };
     tr.querySelectorAll("input[data-p]").forEach((cb) => (cb.onchange = () => {
-      u.paginas = cb.checked ? [...new Set(u.paginas.concat(cb.dataset.p))] : u.paginas.filter((x) => x !== cb.dataset.p);
+      const a = acesso(), atual = a.dashboards[dash] || [];
+      a.dashboards[dash] = cb.checked ? [...new Set(atual.concat(cb.dataset.p))] : atual.filter((x) => x !== cb.dataset.p);
       Perms.upsert(u); toast(`Permissões de ${u.nome} salvas`);
     }));
-    tr.querySelector("input[data-adm]").onchange = (e) => {
-      if (!e.target.checked && u.email === Auth.user.email) { e.target.checked = true; return toast("Você não pode remover seu próprio acesso de administrador"); }
-      u.admin = e.target.checked; Perms.upsert(u); toast(`Perfil de ${u.nome} atualizado`);
+    const sel = tr.querySelector("[data-papel]");
+    if (sel) sel.onchange = () => {
+      if (u.email === eu.email && sel.value !== "admin_ws" && !Perms.ehAdmin(eu)) { sel.value = "admin_ws"; return toast("Você não pode remover seu próprio acesso de administrador"); }
+      acesso().papel = sel.value; Perms.upsert(u); render(); toast(`Papel de ${u.nome} atualizado`);
     };
-    tr.querySelector("[data-del]").onclick = () => {
-      if (u.email === Auth.user.email) return toast("Você não pode remover o próprio usuário");
-      Perms.remove(u.email); render(); toast(`${u.nome} removido`);
+    const del = tr.querySelector("[data-del]");
+    if (del) del.onclick = () => {
+      if (u.email === eu.email) return toast("Você não pode remover o próprio acesso");
+      delete u.acessos[ws]; Perms.upsert(u); render(); toast(`${u.nome} removido do workspace Comercial`);
     };
   });
   box.querySelector("#btnAdd").onclick = () => {
     const nome = box.querySelector("#nNome").value.trim(), email = box.querySelector("#nEmail").value.trim().toLowerCase();
-    if (!nome || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Informe nome e um e-mail válido");
-    if (Perms.find(email)) return toast("Este e-mail já está cadastrado");
-    Perms.upsert({ nome, email, admin: false, paginas: [] }); render(); toast(`${nome} adicionado. Marque as páginas permitidas.`);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Informe um e-mail válido");
+    let u = Perms.find(email);
+    if (u && ((u.acessos || {})[ws] || Perms.veTudo(u))) return toast("Esta pessoa já tem acesso ao workspace");
+    if (!u) { if (!nome) return toast("Informe o nome"); u = { nome, email, papel: "usuario", acessos: {} }; }
+    u.acessos = u.acessos || {}; u.acessos[ws] = { papel: "usuario", dashboards: { [dash]: [] } };
+    Perms.upsert(u); render(); toast(`${u.nome} adicionado. Marque as páginas permitidas.`);
   };
   if (box.querySelector("#btnReset")) box.querySelector("#btnReset").onclick = () => { Perms.reset(); Auth.user = Perms.find(Auth.user.email) || Perms.find("ti@renda.com.br"); render(); };
 }
@@ -2038,21 +2889,18 @@ async function iniciarConectado() {
       if (!CONFIG.administradores.map((x) => x.toLowerCase()).includes(email)) {
         loading(); return showLogin("O dashboard ainda não foi configurado. Um administrador (TI) precisa entrar primeiro.", true);
       }
-      lista = [{ email, nome: M365.nome(), admin: true, paginas: PAGES.map((p) => p.id) }];
+      lista = { versao: 2, workspaces: [wsComercialPadrao()], usuarios: [{ email, nome: M365.nome(), papel: "admin", acessos: {} }] };
       try { await M365.gravarPermissoes(lista); }
       catch (e) { console.warn(e); setTimeout(() => toast("Arquivo de permissões não foi criado: falta a permissão Files.ReadWrite.All no aplicativo. Você entrou como administrador temporário."), 1500); }
     }
     Perms.conectado = true;
-    Perms.usar(lista);
+    // arquivo antigo (só lista de usuários): converte para o formato do portal e grava
+    if (Array.isArray(lista)) { Perms.usar(lista); M365.gravarPermissoes(Perms.db).catch((e) => console.warn("Permissões convertidas só na memória:", e)); }
+    else Perms.usar(lista);
     const r = Auth.signIn(email);
     if (!r.ok) { loading(); return showLogin(`${email}: ${r.msg}`, true); }
-    loading("Carregando dados do SAP...");
-    await carregarDoOneDrive();
     loading();
-    App.page = location.hash.replace("#/", "") || firstPage();
-    render();
-    setInterval(atualizarSeMudou, Math.max(1, CONFIG.atualizarMinutos) * 60000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) atualizarSeMudou(); });
+    rotear();
   } catch (e) {
     console.error(e);
     loading();
@@ -2066,9 +2914,9 @@ function showLogin(msg = "", conectado = false) {
   const w = document.createElement("div");
   w.className = "login-bg"; w.id = "login";
   w.innerHTML = `<div class="login"><div class="lhead"><img src="${LOGO_RENDA}" alt="Renda Comercial BI"></div>
-    <h2>Dashboard Comercial</h2>
-    <p>Entre com a sua conta corporativa Microsoft 365 para acessar as páginas liberadas para você.</p>
-    ${conectado ? "" : `<select id="lUser">${Perms.all().map((u) => `<option value="${esc(u.email)}">${esc(u.nome)} (${esc(u.email)})</option>`).join("")}<option value="externo@renda.com.br">Usuário não cadastrado (externo@renda.com.br)</option></select>`}
+    <h2>Portal de BI</h2>
+    <p>Entre com a sua conta corporativa Microsoft 365 para acessar os workspaces e dashboards liberados para você.</p>
+    ${conectado ? "" : `<select id="lUser">${Perms.all().map((u) => `<option value="${esc(u.email)}">${esc(u.nome)} · ${esc(PAPEIS[u.papel] || "")} (${esc(u.email)})</option>`).join("")}<option value="externo@renda.com.br">Usuário não cadastrado (externo@renda.com.br)</option></select>`}
     <button class="ms" id="lBtn"><svg width="20" height="20" viewBox="0 0 21 21"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>${conectado && M365.account ? "Entrar com outra conta" : "Entrar com a Microsoft"}</button>
     ${msg ? `<div class="err">${esc(msg)}</div>` : ""}
     ${conectado ? "" : `<div class="note"><b>Protótipo:</b> o login está simulado. Escolha um usuário acima para ver como as permissões por página funcionam. Na versão final, o login é feito pela Microsoft (Entra ID) e esta lista não aparece.</div>`}</div>`;
@@ -2078,20 +2926,25 @@ function showLogin(msg = "", conectado = false) {
     const r = Auth.signIn(w.querySelector("#lUser").value);
     if (!r.ok) return showLogin(r.msg);
     w.remove();
-    App.page = (location.hash.replace("#/", "") || firstPage());
-    render();
+    rotear();
   };
 }
-function logout() { Auth.signOut(); if (Perms.conectado) return M365.logout(); App.canvas.innerHTML = ""; showLogin(); }
+function logout() {
+  Auth.signOut();
+  if (Perms.conectado) return M365.logout();
+  entrarModo("portal"); document.getElementById("portal").innerHTML = "";
+  showLogin();
+}
 
 /* ---------- Início ---------- */
 window.addEventListener("DOMContentLoaded", () => {
   App.canvas = document.getElementById("canvas");
+  document.body.classList.add("modo-portal");
+  document.documentElement.classList.add("modo-portal");
   window.addEventListener("resize", fit);
   if (M365.configurado()) return iniciarConectado();
   Perms.load();
-  loadData();
-  if (Auth.restore()) { App.page = location.hash.replace("#/", "") || firstPage(); render(); }
+  if (Auth.restore()) rotear();
   else showLogin();
 });
 
