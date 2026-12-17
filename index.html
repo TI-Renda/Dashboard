@@ -750,6 +750,14 @@ b.pdados::before { display: none; }
 .pform-link { display: contents; }
 .pform-link[hidden] { display: none !important; }
 
+/* exclusão com animação e indicador de carregamento (reativo.js) */
+.p-excluindo { position: relative; pointer-events: none; animation: pSair .26s ease forwards; }
+.p-excluindo::after { content: ""; position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid rgba(229, 26, 43, .25); border-top-color: #E51A2B; animation: pGira .7s linear infinite; }
+tr.p-excluindo::after { display: none; }
+@keyframes pSair { to { opacity: .25; transform: scale(.96); filter: grayscale(1); } }
+@keyframes pGira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .p-excluindo { animation: none; opacity: .4; } }
+
 </style>
 <style>
 /* ==========================================================================
@@ -4560,7 +4568,7 @@ const Portal = {
     const fechar = () => { pop.remove(); document.removeEventListener("mousedown", fora, true); };
     const fora = (e) => { if (!pop.contains(e.target)) fechar(); };
     setTimeout(() => document.addEventListener("mousedown", fora, true));
-    const depois = () => (aoMudar ? aoMudar() : rotear());
+    const depois = () => (aoMudar ? aoMudar() : this.atualizarTela({ origem: "local" }));
     pop.onclick = async (e) => {
       const m = e.target.closest("[data-m]"); if (!m) return;
       fechar();
@@ -4585,11 +4593,7 @@ const Portal = {
         Perms.registrar(volta ? "Dashboard restaurado" : "Dashboard arquivado", d.nome, ws, { dash, tipo: "status" });
         if (Perms.save()) { toast(volta ? "Restaurado como rascunho." : "Dashboard arquivado.", 2400, "ok"); depois(); }
       }
-      if (k === "excluir") this.confirmar(`Excluir "${d.nome}"? Esta ação não pode ser desfeita (as versões salvas também são apagadas).`, () => {
-        const w = Perms.ws(ws); w.dashboards = w.dashboards.filter((x) => x.id !== dash);
-        Perms.registrar("Dashboard excluído", d.nome, ws, { dash, tipo: "status" });
-        if (Perms.save()) { toast("Dashboard excluído.", 2400, "ok"); depois(); }
-      }, "Excluir");
+      if (k === "excluir") this.excluirDashboard(ws, dash);
     };
   },
   async copiarLink(ws, dash) {
@@ -4685,7 +4689,7 @@ const Portal = {
     if (!fav.length && !rec.length) html += secao(`${ico("grafico")} Dashboards disponíveis para você`, "", `<div class="pgrade">${todos.slice(0, 8).map((t) => this.card(t.ws, t.d)).join("")}</div>`);
     html += `</div>`;
     main.innerHTML = html;
-    this.ligarCards(main, () => this.inicio(main));
+    this.ligarCards(main, () => this.atualizarTela({ origem: "local" }));
     this.ligarAvisos(main);
   },
   capaWs(ws) { return ws.imagem ? `background-image:url('${ws.imagem}')` : ""; },
@@ -4709,7 +4713,7 @@ const Portal = {
       box.innerHTML = (a.length ? `<section class="psec"><div class="psec-h"><h2>${ico("pino")} Fixados</h2></div>${this.colecao(a, viz)}</section>` : "")
         + (b.length ? `<section class="psec"><div class="psec-h"><h2>${ico("estrela")} Favoritos</h2></div>${this.colecao(b, viz)}</section>` : "")
         || this.vazio("busca", "Nada encontrado", "Nenhum favorito corresponde à busca.");
-      this.ligarCards(box, () => this.paginaFavoritos(main));
+      this.ligarCards(box, () => this.atualizarTela({ origem: "local" }));
     });
   },
   /* ---------- Histórico de acesso individual ---------- */
@@ -4721,7 +4725,7 @@ const Portal = {
         ${rec.map((t) => `<tr class="pl" data-ws="${esc(t.ws.id)}" data-d="${esc(t.d.id)}" tabindex="0" style="--c:${esc(t.d.cor || t.ws.cor || "#E51A2B")}"><td><div class="pl-nome"><span class="pc-ico sm">${ico("grafico")}</span><div><b>${esc(t.d.nome)}</b><small>${esc(t.d.categoria || "")}</small></div></div></td>
           <td class="pl-ws">${esc(t.ws.nome)}</td><td>${esc(fmtDataHora(t.em))}<small class="pdesc">${esc(tempoAtras(t.em))}</small></td><td class="pl-cat">${t.n}</td><td class="pl-acoes">${this.acoesDash(t.ws, t.d)}</td></tr>`).join("")}
         </tbody></table></div>` : this.vazio("relogio", "Nenhum acesso registrado", "Os dashboards que você abrir vão aparecer aqui.", '<a class="pbtn" href="#/w/">Ver workspaces</a>')}</div>`;
-    this.ligarCards(main, () => this.paginaRecentes(main));
+    this.ligarCards(main, () => this.atualizarTela({ origem: "local" }));
     const b = main.querySelector("#rLimpar");
     if (b) b.onclick = () => this.confirmar("Limpar o seu histórico de acesso? Os favoritos e fixados não são afetados.", () => { localStorage.removeItem(chaveRecentes()); toast("Histórico de acesso limpo", 2200, "ok"); this.paginaRecentes(main); }, "Limpar");
   },
@@ -4781,7 +4785,9 @@ const Portal = {
     const pastas = [...new Set(dashs.map((d) => d.pasta).filter(Boolean))].sort();
     const avisos = this.avisosAtivos(id);
     if (!dashs.length) {
-      box.innerHTML = this.htmlAvisos(avisos) + KpisWs.html(id) + this.vazio("grafico", "Nenhum dashboard por aqui ainda", Perms.podeGerirDashboards(Auth.user) ? "Use “Novo dashboard” para cadastrar o primeiro." : "Quando houver dashboards liberados para você neste workspace, eles aparecem aqui.");
+      box.innerHTML = this.htmlAvisos(avisos) + KpisWs.html(id) + this.vazio("grafico", "Nenhum dashboard por aqui ainda", Perms.podeGerirDashboards(Auth.user) || Perms.podeCriarStudio(Auth.user) ? "Crie o primeiro dashboard deste workspace." : "Quando houver dashboards liberados para você neste workspace, eles aparecem aqui.",
+        Perms.podeGerirDashboards(Auth.user) || Perms.podeCriarStudio(Auth.user) ? `<button class="pbtn red" data-novo-vazio>${ico("mais2")} Novo dashboard</button>` : "");
+      const nv = box.querySelector("[data-novo-vazio]"); if (nv) nv.onclick = () => (document.getElementById("wNovoD") || document.getElementById("wNovoS"))?.click();
       KpisWs.ligar(box);
       return this.ligarAvisos(box);
     }
@@ -4810,7 +4816,7 @@ const Portal = {
         if (f) fechadas.add(ch); else fechadas.delete(ch);
         Prefs.gravar("pastasFechadas", [...fechadas]);
       }));
-      this.ligarCards(lista, () => this.wsConteudo(box, ws, dashs));
+      this.ligarCards(lista, () => this.atualizarTela({ origem: "local" }));
     });
   },
   wsAvisos(box, ws) {
@@ -5159,13 +5165,7 @@ const Portal = {
           redesenhar();
         }, "Publicar");
         const rd = tr.querySelector("[data-rmd]");
-        if (rd) rd.onclick = () => this.confirmar(`Excluir o dashboard "${d.nome}"? Os acessos a ele também serão removidos.`, () => {
-          w.dashboards = w.dashboards.filter((y) => y.id !== d.id);
-          Perms.all().forEach((x) => { const a = (x.acessos || {})[w.id]; if (a && a.dashboards) delete a.dashboards[d.id]; });
-          Perms.registrar("Dashboard excluído", `${d.nome} (${w.nome})`, w.id);
-          if (Perms.save()) toast(`Dashboard ${d.nome} excluído`, 2400, "ok");
-          redesenhar();
-        }, "Excluir");
+        if (rd) rd.onclick = () => this.excluirDashboard(w.id, d.id, { msg: `Excluir o dashboard "${d.nome}"? Os acessos a ele também serão removidos.`, detalhe: `${d.nome} (${w.nome})` });
       });
     });
   },
@@ -11032,7 +11032,8 @@ const Sync = {
           if (e.status === 412) { await this.combinar(); continue; }
           this.erro = e.status === 403 ? "sua conta não tem permissão de edição no arquivo do portal." : e.message;
           Armazenamento.status.erro = this.erro;
-          toast("Não foi possível salvar no OneDrive: " + this.erro, 5000, "erro");
+          this.pendente = false;   // não insiste sozinho: a próxima alteração tenta de novo
+          if (!this._semAviso) toast("Não foi possível salvar no OneDrive: " + this.erro, 5000, "erro");
           Armazenamento.log("erro", "Falha ao gravar o arquivo principal: " + this.erro);
           throw e;
         }
@@ -11062,7 +11063,7 @@ const Sync = {
   },
   /* confere se o arquivo mudou em outro dispositivo/pessoa */
   async verificar() {
-    if (!Perms.conectado || this.gravando || document.hidden) return false;
+    if (!Perms.conectado || this.gravando || (document.hidden && !this._forcar)) return false;
     try {
       const m = await DriveGraph.meta(this.caminho());
       this.ultimaVerificacao = new Date().toISOString();
@@ -11316,6 +11317,190 @@ Portal.gestaoArmazenamento = async function (box) {
 </script>
 <script>
 /* ==========================================================================
+   reativo.js - ATUALIZAÇÃO AUTOMÁTICA DA INTERFACE (estado central)
+   --------------------------------------------------------------------------
+   Toda gravação do portal (Perms.save) avisa o Estado. O Estado redesenha só a
+   tela atual do portal, sem recarregar a página, preservando busca, filtros,
+   ordenação, pastas abertas e a posição de rolagem. Também:
+     - remove de favoritos, fixados e recentes os dashboards que deixaram de existir;
+     - sincroniza outras abas do mesmo navegador (evento "storage" no protótipo e
+       aviso entre abas no modo conectado, que então lê o OneDrive na hora);
+     - mudanças de outras pessoas/dispositivos chegam pela sincronização do
+       armazenamento (a cada 60 s e ao voltar para a aba) e passam pelo mesmo caminho.
+   O editor do Studio não é redesenhado por aqui (ele tem o próprio desenho).
+   ========================================================================== */
+const Estado = {
+  versao: 0, _ouvintes: [], _agendado: 0, _silencio: 0,
+  ouvir(fn) { this._ouvintes.push(fn); return () => { this._ouvintes = this._ouvintes.filter((f) => f !== fn); }; },
+  notificar(tipo = "dados", origem = "local") {
+    if (this._silencio) return;
+    this.versao++;
+    for (const f of this._ouvintes) { try { f(tipo, origem); } catch (e) { console.warn(e); } }
+    if (origem === "local" && this.canal) try { this.canal.postMessage({ tipo, em: Date.now() }); } catch (e) { /* sem canal */ }
+    cancelAnimationFrame(this._agendado); clearTimeout(this._agT);
+    const run = () => Portal.atualizarTela({ origem });
+    if (document.hidden) this._agT = setTimeout(run, 0);   // aba em segundo plano: atualiza já (rAF fica parado)
+    else this._agendado = requestAnimationFrame(run);
+  },
+  /* espera a gravação terminar de verdade (OneDrive no modo conectado) */
+  async persistido() {
+    if (!Perms.conectado || typeof Sync === "undefined") return true;
+    Sync._semAviso = true;   // quem chamou mostra o erro do jeito certo
+    try {
+      if (Sync.gravando) await Sync.gravando; else await Sync.flush();
+      if (Sync.gravando) await Sync.gravando;   // gravação que entrou na fila logo depois
+    } catch (e) { throw new Error(Sync.erro || e.message); }
+    finally { Sync._semAviso = false; }
+    if (Sync.erro) throw new Error(Sync.erro);
+    return true;
+  },
+};
+
+/* ---------- favoritos, fixados e recentes sem dashboards que não existem mais ---------- */
+function limparPreferenciasOrfas() {
+  if (!Auth.user || !Perms.db) return 0;
+  const existe = (x) => { const d = Perms.dash(x.ws, x.dash); return !!d; };
+  let n = 0;
+  for (const nome of ["favoritos", "fixados"]) {
+    const l = Prefs.lista(nome), f = l.filter(existe);
+    if (f.length !== l.length) { n += l.length - f.length; localStorage.setItem(Prefs.k(nome), JSON.stringify(f)); }
+  }
+  const r = recentes(), rf = r.filter(existe);
+  if (rf.length !== r.length) { n += r.length - rf.length; localStorage.setItem(chaveRecentes(), JSON.stringify(rf)); }
+  return n;
+}
+
+/* ---------- redesenho preservando o estado da tela ---------- */
+const CAMPOS_BUSCA = new Set(["fBusca", "pBusca", "hBusca", "gBusca", "uBusca"]);
+Portal.capturarTela = function () {
+  const main = document.getElementById("pMain");
+  const campos = main ? [...main.querySelectorAll("input[id]:not([type=file]):not([type=checkbox]), select[id], textarea[id]")].map((e) => [e.id, e.value]) : [];
+  const chip = main && main.querySelector(".pfil.ativo[data-cat]:not([data-cat=''])");
+  const foco = document.activeElement && document.activeElement.id && main && main.contains(document.activeElement) ? { id: document.activeElement.id, ini: document.activeElement.selectionStart, fim: document.activeElement.selectionEnd } : null;
+  return { hash: location.hash, campos, chip: chip ? chip.dataset.cat : "", foco, rolagem: [scrollX, scrollY, main ? main.scrollTop : 0], menuAberto: !!document.querySelector(".pshell.aberto") };
+};
+Portal.restaurarTela = function (s) {
+  const main = document.getElementById("pMain"); if (!main || s.hash !== location.hash) return;
+  Estado._silencio++;
+  try {
+    for (const [id, v] of s.campos) {
+      const el = main.querySelector("#" + CSS.escape(id)); if (!el || el.value === v) continue;
+      if (el.tagName === "SELECT" && ![...el.options].some((o) => o.value === v)) continue;
+      el.value = v; el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+    }
+    if (s.chip) { const c = main.querySelector(`.pfil[data-cat="${CSS.escape(s.chip)}"]`); if (c && !c.classList.contains("ativo")) c.click(); }
+    if (s.menuAberto) document.querySelector(".pshell")?.classList.add("aberto");
+    if (s.foco) { const el = document.getElementById(s.foco.id); if (el) { el.focus({ preventScroll: true }); try { if (s.foco.ini != null) el.setSelectionRange(s.foco.ini, s.foco.fim); } catch (e) { /* select */ } } }
+  } finally { Estado._silencio--; }
+  const [x, y, t] = s.rolagem;
+  scrollTo(x, y); main.scrollTop = t;
+  requestAnimationFrame(() => { scrollTo(x, y); main.scrollTop = t; });
+};
+/* a pessoa está digitando num formulário da página (não numa busca)? então espera */
+function editandoFormulario() {
+  const a = document.activeElement, main = document.getElementById("pMain");
+  return !!(a && main && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !CAMPOS_BUSCA.has(a.id) && a.type !== "search");
+}
+Portal.atualizarTela = function (op = {}) {
+  if (typeof App === "undefined" || App.modo !== "portal" || !Auth.user) return false;
+  if (Studio.estado) return false;                         // editor/visualização do Studio se redesenham sozinhos
+  if (op.origem !== "local" && editandoFormulario()) {     // mudança de outra aba/pessoa: não atrapalha quem digita
+    const a = document.activeElement;
+    a.addEventListener("blur", () => setTimeout(() => Portal.atualizarTela(op), 50), { once: true });
+    return false;
+  }
+  limparPreferenciasOrfas();
+  const s = this.capturarTela();
+  Estado._silencio++;
+  try { const partes = location.hash.replace(/^#\/?/, "").split("/"); this.render(partes); }
+  finally { Estado._silencio--; }
+  this.restaurarTela(s);
+  this.atualizarContadores();
+  return true;
+};
+
+/* ---------- exclusão de dashboard: confirmação, carregamento, animação, sucesso ou desfazer ---------- */
+Portal.excluirDashboard = function (wsId, dashId, op = {}) {
+  const w = Perms.ws(wsId), d = Perms.dash(wsId, dashId);
+  if (!w || !d) return;
+  const msg = op.msg || `Excluir "${d.nome}"? Esta ação não pode ser desfeita (as versões salvas também são apagadas).`;
+  this.confirmar(msg, async () => {
+    const cards = [...document.querySelectorAll(`[data-ws="${CSS.escape(wsId)}"][data-d="${CSS.escape(dashId)}"]`)];
+    cards.forEach((c) => c.classList.add("p-excluindo"));
+    const idx = w.dashboards.findIndex((x) => x.id === dashId);
+    const copia = JSON.parse(JSON.stringify(d));
+    const acessos = new Map();
+    Perms.all().forEach((x) => { const a = (x.acessos || {})[wsId]; if (a && a.dashboards && a.dashboards[dashId]) { acessos.set(x.email, a.dashboards[dashId]); delete a.dashboards[dashId]; } });
+    w.dashboards = w.dashboards.filter((x) => x.id !== dashId);
+    Perms.registrar("Dashboard excluído", op.detalhe || d.nome, wsId, { dash: dashId, tipo: "status" });
+    Estado._silencio++;
+    let ok; try { ok = Perms.save(); } finally { Estado._silencio--; }
+    if (!ok) { cards.forEach((c) => c.classList.remove("p-excluindo")); Estado.notificar("dashboards"); return; }   // regra bloqueou: Perms.save já desfez
+    const anim = new Promise((r) => setTimeout(r, 260));
+    try {
+      await Estado.persistido();
+      await anim;
+      Estado.notificar("dashboards");
+      toast(`Dashboard "${copia.nome}" excluído.`, 2600, "ok");
+      if (typeof Armazenamento !== "undefined") Armazenamento.log("auditoria", `Dashboard excluído: ${copia.nome}`, { ws: wsId });
+    } catch (e) {
+      // falhou no OneDrive: devolve o dashboard e os acessos e avisa
+      const w2 = Perms.ws(wsId);
+      if (w2 && !(w2.dashboards || []).some((x) => x.id === dashId)) w2.dashboards.splice(Math.max(0, Math.min(idx, w2.dashboards.length)), 0, copia);
+      acessos.forEach((v, em) => { const u = Perms.find(em); if (u && u.acessos && u.acessos[wsId]) (u.acessos[wsId].dashboards = u.acessos[wsId].dashboards || {})[dashId] = v; });
+      if (typeof Sync !== "undefined" && Sync.base) { Perms.db = migrarPortal(JSON.parse(Sync.base)); if (Auth.user) Auth.user = Perms.find(Auth.user.email) || Auth.user; }
+      Perms.fotografar();
+      cards.forEach((c) => c.classList.remove("p-excluindo"));
+      Estado.notificar("dashboards");
+      const m = String(e.message || ""), cod = (m.match(/Graph (\d{3})/) || [])[1];
+      const motivo = cod === "403" ? "sua conta não tem permissão de edição no arquivo do portal" : cod ? `o OneDrive não respondeu (erro ${cod})` : m;
+      toast(`Não foi possível excluir "${copia.nome}": ${motivo}. O dashboard foi mantido.`, 6000, "erro");
+    }
+  }, "Excluir");
+};
+
+/* ---------- ligações ---------- */
+(function () {
+  // toda gravação (bem-sucedida ou desfeita por uma regra) atualiza a tela
+  const saveOrig = Perms.save.bind(Perms);
+  Perms.save = function (...a) { const r = saveOrig(...a); Estado.notificar("dados"); return r; };
+  // sincronização com outras pessoas/dispositivos
+  if (typeof Sync !== "undefined") {
+    Sync.redesenhar = function () { Estado.notificar("remoto", "remoto"); };
+    // gravou no OneDrive: avisa as outras abas para lerem na hora
+    const flushOrig = Sync.flush.bind(Sync);
+    Sync.flush = async function () { const r = await flushOrig(); if (Estado.canal && !this.erro) try { Estado.canal.postMessage({ tipo: "onedrive", em: Date.now() }); } catch (e) { /* sem canal */ } return r; };
+  }
+  // outras abas do mesmo navegador
+  if (typeof BroadcastChannel !== "undefined") {
+    Estado.canal = new BroadcastChannel("dashRenda.estado");
+    Estado.canal.onmessage = () => {
+      if (Perms.conectado && typeof Sync !== "undefined") { Sync._forcar = true; Sync.verificar().finally(() => { Sync._forcar = false; }); }
+    };
+  }
+  addEventListener("storage", (ev) => {
+    if (!ev.key || !Auth.user) return;
+    if (!Perms.conectado && ev.key === STORE_KEY) {
+      Perms.db = null; Perms.load();
+      Auth.user = Perms.find(Auth.user.email) || Auth.user;
+      Estado.notificar("dados", "outra-aba");
+      return;
+    }
+    if (ev.key.startsWith("dashRenda.") && ev.key.toLowerCase().includes(Auth.user.email.toLowerCase())) Estado.notificar("preferencias", "outra-aba");
+  });
+  // bases importadas/atualizadas: listas e indicadores do portal se atualizam
+  if (typeof Atualizacoes !== "undefined" && Atualizacoes.registrar) {
+    const atOrig = Atualizacoes.registrar.bind(Atualizacoes);
+    Atualizacoes.registrar = function (r) { const x = atOrig(r); Estado.notificar("bases"); return x; };
+  }
+  // dashboards excluídos não reaparecem em favoritos/recentes ao entrar
+  const signOrig = Auth.signIn.bind(Auth);
+  Auth.signIn = function (email) { const r = signOrig(email); if (r && r.ok) limparPreferenciasOrfas(); return r; };
+})();
+
+</script>
+<script>
+/* ==========================================================================
    api.js - Camada de operações do portal (contrato das ferramentas MCP)
    --------------------------------------------------------------------------
    As 16 operações pedidas para o MCP, implementadas sobre as mesmas regras
@@ -11481,7 +11666,7 @@ const PortalAPI = {
    app.js - Estrutura comum das páginas, navegação, segmentações e telas de
    administração (usuários/permissões e carga de dados).
    ========================================================================== */
-const VERSAO = "17/12/2026 Armazenamento";
+const VERSAO = "17/12/2026 Auto Refresh";
 const App = {
   canvas: null,
   charts: [],
