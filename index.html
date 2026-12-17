@@ -14941,7 +14941,7 @@ const PortalAPI = {
    app.js - Estrutura comum das páginas, navegação, segmentações e telas de
    administração (usuários/permissões e carga de dados).
    ========================================================================== */
-const VERSAO = "17/12/2026 Plataforma Colaborativa";
+const VERSAO = "17/12/2026 Filtro (Todos)";
 const App = {
   canvas: null,
   charts: [],
@@ -15031,12 +15031,21 @@ function frame(title, showSlicers = true) {
   const partes = [];
   // "Centro de Lucro Selecionado" do .pbit: mostra o GRUPO filtrado (quando não há centro específico) | Mês Ano
   if (Filters.cross.grupoCentro && !Filters.cross.centro) partes.push(Filters.cross.grupoCentro);
-  const per = [Filters.mes ? capitaliza(MESES_NOME[Filters.mes - 1]) : "", Filters.ano || ""].join(" ").trim();
-  const ctxTxt = [partes.join(""), per].filter(Boolean).join(" | ");
+  // entre parênteses para indicar que é o filtro aplicado; sem mês marcado = "Todos os meses"
+  const per = Filters.mes ? [capitaliza(MESES_NOME[Filters.mes - 1]), Filters.ano || ""].join(" ").trim()
+    : ["Todos", Filters.ano || ""].join(" ").trim();
+  const ctxTxt = "(" + [partes.join(""), per].filter(Boolean).join(" | ") + ")";
   if (ctxTxt) {
     const c = place("hdr-context", 0, 0, null, null, esc(ctxTxt));
     c.style.left = 300 + t.offsetWidth + 28 + "px";
     c.style.top = t.style.top || "58px";
+    // não deixa o texto passar por baixo dos filtros Ano/Mês: reduz a fonte só quando faltar espaço
+    setTimeout(() => {
+      const sl = document.querySelector(".slicer"); if (!sl || !c.isConnected) return;
+      const lim = sl.getBoundingClientRect().left - 16;
+      let tam = parseFloat(getComputedStyle(c).fontSize);
+      while (c.getBoundingClientRect().right > lim && tam > 18) { tam -= 2; c.style.fontSize = tam + "px"; }
+    }, 0);
   }
 
   const vig = periodoVigente();
