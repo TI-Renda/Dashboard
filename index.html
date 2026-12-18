@@ -1465,6 +1465,13 @@ body.sd-apresentando .sd-abas { display: none; }
 .wv-cm, .ri-cm { border-left: 3px solid var(--np); padding-left: 8px; display: flex; flex-direction: column; }
 .wv-cm small { color: var(--p-tx2); }
 
+/* liberação de recursos do workspace (só Administradores veem) */
+.rc-bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin: 0 0 12px; border: 1px dashed var(--p-bd); border-radius: 12px; background: var(--p-card); }
+.rc-bar > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--p-warn-s); color: var(--p-warn); flex: none; }
+.rc-bar.lib > span { background: var(--p-ok-s); color: var(--p-ok); }
+.rc-bar > div { flex: 1; min-width: 0; }
+.rc-bar small { display: block; color: var(--p-tx3); margin-top: 2px; line-height: 1.35; }
+
 </style>
 </head>
 <body>
@@ -4477,7 +4484,8 @@ const Portal = {
               ${item("g:avisos", "aviso", "Avisos", "#/gestao/avisos")}
               ${item("g:historico", "historico", "Auditoria", "#/gestao/historico")}
               ${item("g:configuracoes", "config", "Configurações", "#/gestao/configuracoes")}
-              ${typeof Armazenamento !== "undefined" ? item("g:armazenamento", "pasta", "Armazenamento", "#/gestao/armazenamento") : ""}` : ""}
+              ${typeof Armazenamento !== "undefined" ? item("g:armazenamento", "pasta", "Armazenamento", "#/gestao/armazenamento") : ""}
+              ${typeof Recursos !== "undefined" ? item("g:recursos", "escudo", "Recursos dos workspaces", "#/gestao/recursos") : ""}` : ""}
           </nav>
           <div class="pside-pe">
             <button class="pmi precolher" id="pRecolher" data-tip="${recolhido ? "Expandir menu" : "Recolher menu"}">${ico("recolher")}<span>Recolher menu</span></button>
@@ -14776,6 +14784,154 @@ Portal.gestaoIntegracoes = function (box) {
 </script>
 <script>
 /* ==========================================================================
+   recursos.js - Liberação dos recursos de criação e colaboração por workspace
+   Pedido de 18/12/2026: por enquanto a plataforma fica só com a VISUALIZAÇÃO
+   dos dashboards (permissões de acesso mantidas). Criação de dashboards
+   (Studio, Central de dados), Comunicados/avisos, Calendário, Chat,
+   Documentos, Projetos e Notificações ficam só para os Administradores, até
+   um Administrador liberar o workspace (botão visível só para Administradores).
+   Guardado em configuracoes.recursosWs = { <ws>: { liberado, por, em } }.
+   Nada é apagado: ao bloquear, os dados continuam guardados e voltam ao liberar.
+   ========================================================================== */
+const Recursos = {
+  mapa() { return (Perms.config() || {}).recursosWs || {}; },
+  wsLiberado(ws) { return !!(this.mapa()[ws] || {}).liberado; },
+  /* a pessoa usa os recursos neste workspace? */
+  liberado(u, ws) { return !!u && (Perms.ehAdmin(u) || (!!ws && this.wsLiberado(ws))); },
+  /* algum workspace que a pessoa enxerga está liberado? (sino, resumo no Início, Studio global) */
+  algum(u) {
+    if (!u) return false; if (Perms.ehAdmin(u)) return true;
+    return Perms.workspaces().some((w) => this.wsLiberado(w.id) && Perms.canSeeWs(u, w.id));
+  },
+  async alternar(ws, liberar) {
+    const u = Auth.user; if (!Perms.ehAdmin(u)) return toast("Só Administradores liberam os recursos do workspace.", 3000, "erro");
+    const c = Perms.config(); c.recursosWs = Object.assign({}, c.recursosWs || {});
+    c.recursosWs[ws] = { liberado: !!liberar, por: u.email, em: new Date().toISOString() };
+    Perms.db.configuracoes = c;
+    const w = Perms.ws(ws);
+    Perms.registrar(liberar ? "Recursos do workspace liberados" : "Recursos do workspace bloqueados", (w && w.nome) || ws, ws);
+    if (Perms.save()) toast(liberar ? "Recursos liberados para os membros deste workspace" : "Recursos bloqueados: membros veem só os dashboards", 3200, "ok");
+  },
+  botaoHtml(ws) {
+    const lib = this.wsLiberado(ws), r = this.mapa()[ws] || {};
+    return `<div class="rc-bar ${lib ? "lib" : ""}">
+      <span>${ico("escudo")}</span>
+      <div><b>Recursos de criação e colaboração: ${lib ? "liberados para os membros" : "só Administradores"}</b>
+        <small>${lib ? "Membros usam Studio, Central de dados, Comunicados, Calendário, Chat, Documentos e Projetos conforme o papel de cada um." : "Membros veem apenas os dashboards que têm permissão. Studio, Comunicados, Calendário, Chat, Documentos e Projetos aparecem só para Administradores."}${r.em ? ` Última alteração: ${esc(Colab.nome(r.por))}, ${new Date(r.em).toLocaleString("pt-BR", { timeZone: TZ_BR })}.` : ""}</small></div>
+      <button class="pbtn ${lib ? "ghost" : ""} sm" data-rc="${esc(ws)}" data-lib="${lib ? 0 : 1}">${lib ? "Bloquear recursos" : "Liberar recursos"}</button>
+    </div>`;
+  },
+  ligar(box) {
+    box.querySelectorAll("[data-rc]").forEach((b) => (b.onclick = () => {
+      const ws = b.dataset.rc, lib = b.dataset.lib === "1", w = Perms.ws(ws);
+      Portal.confirmar(lib ? `Liberar os recursos de criação e colaboração para os membros de "${(w && w.nome) || ws}"? Cada pessoa continua limitada ao seu papel (Gestor, Editor, Visualizador).`
+        : `Bloquear os recursos de "${(w && w.nome) || ws}"? Os membros passam a ver só os dashboards. Nada é apagado: comunicados, eventos, conversas e projetos voltam quando liberar de novo.`,
+      () => this.alternar(ws, lib), lib ? "Liberar" : "Bloquear");
+    }));
+  },
+};
+
+/* ---------- portas de permissão (sem mudar as regras existentes, só somando a liberação) ---------- */
+(function () {
+  const pcs = Perms.podeCriarStudio.bind(Perms);
+  Perms.podeCriarStudio = function (u) { return pcs(u) && Recursos.algum(u); };
+  const ped = Perms.podeEditarDash.bind(Perms);
+  Perms.podeEditarDash = function (u, wsId, d) { return ped(u, wsId, d) && Recursos.liberado(u, wsId); };
+  const ppa = Perms.podePublicarAviso.bind(Perms);
+  Perms.podePublicarAviso = function (u, wsId) { return ppa(u, wsId) && (!wsId || Recursos.liberado(u, wsId)); };
+  const ppw = Perms.podePublicarNoWs.bind(Perms);
+  Perms.podePublicarNoWs = function (u, wsId) { return ppw(u, wsId) && Recursos.liberado(u, wsId); };
+
+  /* gravação: quem não é Administrador não altera colaboração de workspace bloqueado,
+     e só Administrador muda a liberação */
+  const vc = Perms.violacaoColab.bind(Perms);
+  Perms.violacaoColab = function (eu) {
+    const foto = JSON.parse(this._dbFoto || "{}"), J = JSON.stringify;
+    if (!Perms.ehAdmin(eu)) {
+      if (J((foto.configuracoes || {}).recursosWs || {}) !== J(((this.db || {}).configuracoes || {}).recursosWs || {})) return "só Administradores liberam ou bloqueiam os recursos dos workspaces.";
+      const a = foto.colab || {}, b = (this.db || {}).colab || {};
+      for (const k of ["comunicados", "eventos", "canais", "mensagens", "projetos", "documentos"]) {
+        const A = new Map((a[k] || []).map((x) => [x.id, J(x)]));
+        for (const x of b[k] || []) if (A.get(x.id) !== J(x) && x.ws && !Recursos.wsLiberado(x.ws)) return `os recursos do workspace "${x.ws}" ainda não foram liberados pela administração.`;
+      }
+      const ca = a.config || {}, cb = b.config || {};
+      for (const ws of Object.keys(cb)) if (J(ca[ws]) !== J(cb[ws]) && !Recursos.wsLiberado(ws)) return `os recursos do workspace "${ws}" ainda não foram liberados pela administração.`;
+    }
+    return vc(eu);
+  };
+
+  /* menu do workspace */
+  const itens = WsMenu.itens.bind(WsMenu);
+  WsMenu.itens = function (u, ws) {
+    const l = itens(u, ws); if (Recursos.liberado(u, ws)) return l;
+    const g = Colab.ehGestor(u, ws);
+    return [["conteudo", "Dashboards", "grafico"], g && ["membros", "Membros e permissões 🔒", "escudo"], g && ["atividade", "Histórico 🔒", "historico"]].filter(Boolean);
+  };
+  const ws0 = Portal.workspace;
+  Portal.workspace = function (main, id, aba) {
+    const u = Auth.user;
+    if (u && !Recursos.liberado(u, id) && !["conteudo", "membros", "atividade"].includes(aba)) {
+      const dest = `#/w/${encodeURIComponent(id)}/conteudo`;
+      if (location.hash !== dest) { location.replace(dest); return; }
+      aba = "conteudo";
+    }
+    ws0.call(this, main, id, aba);
+    if (u && Perms.ehAdmin(u) && Perms.ws(id) && main.querySelector(".ptabs")) {
+      main.querySelector(".ptabs").insertAdjacentHTML("beforebegin", Recursos.botaoHtml(id));
+      Recursos.ligar(main);
+    }
+  };
+
+  /* sino, página de notificações e resumo do Início só com algum workspace liberado */
+  const sino = Notificacoes.sino.bind(Notificacoes);
+  Notificacoes.sino = function () {
+    if (!Recursos.algum(Auth.user)) { const s = document.getElementById("pSino"); if (s) s.remove(); return; }
+    return sino();
+  };
+  const ct = Notificacoes.contador.bind(Notificacoes);
+  Notificacoes.contador = function () { if (Recursos.algum(Auth.user)) return ct(); };
+  const al = Notificacoes.alertar.bind(Notificacoes);
+  Notificacoes.alertar = function () { if (Recursos.algum(Auth.user)) return al(); };
+  const pg = Notificacoes.pagina.bind(Notificacoes);
+  Notificacoes.pagina = function (main) { if (!Recursos.algum(Auth.user)) return location.replace("#/"); return pg(main); };
+  const ri = ResumoInicio.html.bind(ResumoInicio);
+  ResumoInicio.html = function () { return Recursos.algum(Auth.user) ? ri() : ""; };
+
+  /* rotas do Studio para criar/editar: quem não pode criar volta ao início (visualizar dashboards publicados continua) */
+  const ab = Studio.abrir.bind(Studio);
+  Studio.abrir = function (main, partes) {
+    const u = Auth.user, [, ws, dash, modo] = partes || [];
+    if (u && !Perms.ehAdmin(u)) {
+      if (!dash && !Perms.podeCriarStudio(u)) { location.replace("#/"); return; }
+      if (modo === "editar" && !Recursos.liberado(u, ws)) { location.replace(`#/studio/${ws}/${dash}`); return; }
+    }
+    return ab(main, partes);
+  };
+
+  /* Administração > Recursos dos workspaces */
+  const gest = Portal.gestao;
+  Portal.gestao = function (main, abaRaw) {
+    const aba = String(abaRaw || "").split("?")[0];
+    if (aba !== "recursos") gest.call(this, main, abaRaw);
+    else {
+      if (!Perms.ehAdmin(Auth.user)) return location.replace("#/gestao/usuarios");
+      gest.call(this, main, "configuracoes");
+      main.querySelectorAll(".ptabs a").forEach((a) => a.classList.remove("ativo"));
+      const t = main.querySelector(".pbc span:last-child"); if (t) t.textContent = "Recursos dos workspaces";
+    }
+    const nav = main.querySelector(".ptabs");
+    if (nav && !nav.querySelector('[href="#/gestao/recursos"]')) nav.insertAdjacentHTML("beforeend", `<a href="#/gestao/recursos" class="${aba === "recursos" ? "ativo" : ""}">Recursos dos workspaces</a>`);
+    if (aba !== "recursos") return;
+    const box = main.querySelector(".pgest");
+    box.innerHTML = `<p style="margin:0 0 12px;max-width:900px">Enquanto um workspace não é liberado, os membros veem só os dashboards que já têm permissão. Studio, Central de dados, Comunicados, Calendário, Chat, Documentos, Projetos e Notificações ficam visíveis apenas para Administradores. Liberar não muda nenhum acesso: cada pessoa continua limitada ao seu papel.</p>
+      <div style="display:grid;gap:10px;max-width:980px">${Perms.workspaces().map((w) => `<div><h3 style="margin:6px 0">${esc(w.nome)}</h3>${Recursos.botaoHtml(w.id)}</div>`).join("") || Portal.vazio("pasta", "Nenhum workspace", "")}</div>`;
+    Recursos.ligar(box);
+  };
+})();
+
+</script>
+<script>
+/* ==========================================================================
    api.js - Camada de operações do portal (contrato das ferramentas MCP)
    --------------------------------------------------------------------------
    As 16 operações pedidas para o MCP, implementadas sobre as mesmas regras
@@ -14941,7 +15097,7 @@ const PortalAPI = {
    app.js - Estrutura comum das páginas, navegação, segmentações e telas de
    administração (usuários/permissões e carga de dados).
    ========================================================================== */
-const VERSAO = "17/12/2026 AKZO NOBEL";
+const VERSAO = "18/12/2026 Recursos por liberação";
 const App = {
   canvas: null,
   charts: [],
